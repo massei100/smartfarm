@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fafaf7"><meta name="description" content="스마트팜의 여덟 지점을 탐험하며 센서, 관수, 환기, 조명과 데이터의 원리를 직접 체험하는 교육용 웹앱">
+<title>FARM ATLAS | 스마트팜 인터랙티브 탐험관</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23183d35'/%3E%3Cpath d='M17 45V28l15-12 15 12v17M25 45V31h14v14M32 16v29' fill='none' stroke='%23eeeede' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="simulations.css">
+</head>
+<body class="welcome">
+<a class="skip" href="#stage">탐험 공간으로 건너뛰기</a>
+<header class="topbar">
+<button class="brand" id="brand" aria-label="FARM ATLAS 처음 화면"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 33V16L20 5l15 11v17M13 33V19h14v14M20 5v28M5 16h30"/></svg><span>FARM ATLAS<small>스마트팜 인터랙티브 탐험관</small></span></button>
+<div class="header-center"><span class="status-dot"></span> EXPLORE. EXPERIMENT. CONNECT.</div>
+<nav class="top-actions" aria-label="탐험 도구"><button class="text-button" id="guide">수업 안내</button><button class="text-button" id="report">탐험 기록 <span id="headerCount">0/8</span></button><button class="icon-button" id="fullscreen" aria-label="전체 화면" title="전체 화면"></button></nav>
+</header>
+<main id="app">
+<section class="hero" aria-labelledby="hero-title"><p class="eyebrow">A NEW PERSPECTIVE ON AGRICULTURE</p><h1 id="hero-title">미래 농업을,<br>직접 움직이다.</h1><p class="hero-desc">하나의 농장, 여덟 번의 발견.<br>센서에서 데이터까지, 기술의 연결을 탐험하세요.</p><button class="start-button" id="start">탐험 시작하기 <span aria-hidden="true">↗</span></button><button class="resume-button" id="resume" hidden>이전 탐험 이어가기 <span id="resumeCount"></span></button><div class="hero-meta"><span>고등학생 진로체험</span><i></i><span>8개의 인터랙티브 미션</span></div></section>
+<section class="stage" id="stage" tabindex="-1" aria-label="스마트팜 탐험 공간">
+<div class="map-viewport" id="mapViewport" aria-label="시설 번호를 선택하여 탐험하는 스마트팜 지도"><div class="map-world" id="mapWorld"><img class="master-image" id="masterImage" src="assets/farm-master.png" alt="유리 온실, 관수 설비, 수직농장, 노지, 선별 시설과 관제센터가 연결된 건축 디오라마" draggable="false"><div id="markers"></div></div></div>
+<div class="scene" id="scene" hidden><div class="scene-image-wrap" id="sceneWrap"><img id="sceneImage" alt="" draggable="false"><div id="sceneShade" aria-hidden="true"></div><div id="sceneOverlays" class="scene-overlays"></div></div></div>
+<div class="scene-nav" id="sceneNav" hidden><button class="back-button" id="backMap"><span aria-hidden="true">←</span> 전체 지도</button><div class="scene-pagination"><button class="icon-button" id="prevSite" aria-label="이전 시설"></button><span id="sceneIndex">01 / 08</span><button class="icon-button" id="nextSite" aria-label="다음 시설"></button></div></div>
+<div class="map-caption" id="mapCaption"><span class="eyebrow">THE CONNECTED FARM</span><p>번호를 누르면, 새로운 가능성이 열립니다.</p></div>
+<div class="map-tools" id="mapTools" hidden><button class="icon-button" id="zoomIn" aria-label="지도 확대"></button><button class="icon-button" id="zoomOut" aria-label="지도 축소"></button><button class="icon-button" id="fitMap" aria-label="지도 전체 맞춤"></button></div>
+<button class="list-toggle" id="listToggle" hidden aria-expanded="false" aria-controls="siteList">탐험 지점 <span aria-hidden="true">☰</span></button>
+<nav class="site-list" id="siteList" aria-label="탐험 지점 목록" hidden></nav>
+<div class="scene-credit" id="sceneCredit" hidden>AI 생성 건축 시각화 · 교육용 가상 공간</div>
+</section>
+<aside class="detail-panel" id="detailPanel" hidden aria-labelledby="detailTitle"><div class="panel-scroll" id="panelScroll"><div class="detail-topline"><p class="eyebrow" id="detailEyebrow"></p><button class="icon-button" id="closePanel" aria-label="시설 닫고 전체 지도"></button></div><h2 id="detailTitle" tabindex="-1"></h2><p class="detail-description" id="detailDescription"></p><p class="career"><span>연결 진로</span><strong id="detailCareer"></strong></p><div class="section-rule"></div><div class="mission-title"><span>직접 해보기</span><span id="missionBadge"></span></div><div id="simulation"></div></div><div class="panel-footer"><span id="panelProgress">탐험 0 / 8</span><button class="text-button" id="panelNext">다음 지점 <span aria-hidden="true">→</span></button></div></aside>
+</main>
+<footer class="bottom-bar"><span class="educational-note"><span class="status-dot"></span>교육용 가상 시뮬레이션<span class="desktop-note"> · 실제 재배 지침이 아닙니다</span></span><div class="journey" id="journey" hidden><div id="journeySteps" aria-label="8개 미션 진행"></div><span id="journeyCount">0 / 8</span></div><span class="bottom-end">OBSERVE · CONTROL · UNDERSTAND</span></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog id="infoDialog" aria-labelledby="dialogTitle"><div class="dialog-top"><span class="eyebrow">FARM ATLAS / LEARNING LAB</span><button class="icon-button" id="closeDialog" aria-label="대화상자 닫기"></button></div><div id="dialogBody"></div></dialog>
+<script src="simulations.js"></script><script src="app.js"></script>
+</body></html>
