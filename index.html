@@ -1,35 +1,2114 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fafaf7"><meta name="description" content="스마트팜의 여덟 지점을 탐험하며 센서, 관수, 환기, 조명과 데이터의 원리를 직접 체험하는 교육용 웹앱">
-<title>FARM ATLAS | 스마트팜 인터랙티브 탐험관</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23183d35'/%3E%3Cpath d='M17 45V28l15-12 15 12v17M25 45V31h14v14M32 16v29' fill='none' stroke='%23eeeede' stroke-width='3'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="simulations.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FARM ATLAS — 미래 농축수산업 기술 체험관</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #FAFAF7;
+      --surface: #FFFFFC;
+      --ink: #183D35;
+      --charcoal: #2B302D;
+      --muted: #686E67;
+      --line: #E3E2DA;
+      --accent: #246346;
+      --accent-soft: #EBF4EE;
+      --warn: #B86B1A;
+      --warn-soft: #FDF5E8;
+      --danger: #B9382C;
+      --danger-soft: #FDEEEC;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--paper);
+      color: var(--charcoal);
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 지도 확대 전환 */
+    #map-viewport {
+      transition: transform 0.65s var(--ease), opacity 0.45s ease;
+      transform-origin: center center;
+      will-change: transform, opacity;
+    }
+
+    #facility-view {
+      transition: opacity 0.38s ease;
+    }
+
+    /* 실사 이미지 페이드인 */
+    .render-photo {
+      opacity: 0;
+      transition: opacity 0.6s var(--ease), filter 0.45s ease;
+    }
+    .render-photo.loaded {
+      opacity: 1;
+    }
+
+    /* 로딩 셔머 */
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .shimmer-box::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(24, 61, 53, 0.06), transparent);
+      animation: shimmerSweep 1.8s infinite;
+    }
+
+    /* 지도 마커 */
+    .map-marker {
+      transition: transform 0.22s var(--ease), box-shadow 0.22s ease;
+    }
+    .map-marker:hover {
+      transform: translate(-50%, -50%) scale(1.06);
+      z-index: 30;
+    }
+
+    /* 센서·설비 핫스팟 */
+    .hotspot-pin {
+      transition: transform 0.2s var(--ease), background-color 0.2s ease;
+    }
+    .hotspot-pin:hover {
+      transform: translate(-50%, -50%) scale(1.12);
+    }
+
+    @keyframes pingSoft {
+      0% { transform: scale(1); opacity: 0.65; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    .pin-pulse::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      animation: pingSoft 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    /* 절제된 물리/광학 오버레이 애니메이션 */
+    @keyframes flowDash {
+      from { stroke-dashoffset: 48; }
+      to { stroke-dashoffset: 0; }
+    }
+    .stream-line {
+      stroke-dasharray: 10 14;
+      animation: flowDash 1.05s linear infinite;
+    }
+
+    /* 밝은 실사 이미지 위 오버레이 가독성 보강 */
+    .fx-svg-contrast {
+      filter: drop-shadow(0 1px 3px rgba(15, 36, 31, 0.55));
+    }
+    .overlay-text-shadow {
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    }
+    .spin-active {
+      animation: spinIcon 1.1s linear infinite;
+    }
+
+    @keyframes mistFloat {
+      0% { transform: translateY(-10px); opacity: 0; }
+      40% { opacity: 0.55; }
+      100% { transform: translateY(28px); opacity: 0; }
+    }
+    .mist-veil {
+      animation: mistFloat 2.4s ease-in-out infinite;
+    }
+
+    @keyframes bubbleLift {
+      0% { transform: translateY(16px) scale(0.8); opacity: 0; }
+      35% { opacity: 0.72; }
+      100% { transform: translateY(-56px) scale(1.15); opacity: 0; }
+    }
+    .bubble-dot {
+      animation: bubbleLift 1.8s ease-out infinite;
+    }
+
+    @keyframes scanBar {
+      0% { transform: translateY(0%); opacity: 0.85; }
+      50% { transform: translateY(100%); opacity: 1; }
+      100% { transform: translateY(0%); opacity: 0.85; }
+    }
+    .optical-scan {
+      animation: scanBar 2.0s ease-in-out infinite;
+    }
+
+    @keyframes radarSweep {
+      0% { transform: translateX(-10%); opacity: 0; }
+      20% { opacity: 0.85; }
+      80% { opacity: 0.85; }
+      100% { transform: translateX(110%); opacity: 0; }
+    }
+    .drone-sweep {
+      animation: radarSweep 3.4s linear infinite;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D0CFC6;
+      border-radius: 9999px;
+    }
+  </style>
 </head>
-<body class="welcome">
-<a class="skip" href="#stage">탐험 공간으로 건너뛰기</a>
-<header class="topbar">
-<button class="brand" id="brand" aria-label="FARM ATLAS 처음 화면"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 33V16L20 5l15 11v17M13 33V19h14v14M20 5v28M5 16h30"/></svg><span>FARM ATLAS<small>스마트팜 인터랙티브 탐험관</small></span></button>
-<div class="header-center"><span class="status-dot"></span> EXPLORE. EXPERIMENT. CONNECT.</div>
-<nav class="top-actions" aria-label="탐험 도구"><button class="text-button" id="guide">수업 안내</button><button class="text-button" id="report">탐험 기록 <span id="headerCount">0/8</span></button><button class="icon-button" id="fullscreen" aria-label="전체 화면" title="전체 화면"></button></nav>
-</header>
-<main id="app">
-<section class="hero" aria-labelledby="hero-title"><p class="eyebrow">A NEW PERSPECTIVE ON AGRICULTURE</p><h1 id="hero-title">미래 농업을,<br>직접 움직이다.</h1><p class="hero-desc">하나의 농장, 여덟 번의 발견.<br>센서에서 데이터까지, 기술의 연결을 탐험하세요.</p><button class="start-button" id="start">탐험 시작하기 <span aria-hidden="true">↗</span></button><button class="resume-button" id="resume" hidden>이전 탐험 이어가기 <span id="resumeCount"></span></button><div class="hero-meta"><span>고등학생 진로체험</span><i></i><span>8개의 인터랙티브 미션</span></div></section>
-<section class="stage" id="stage" tabindex="-1" aria-label="스마트팜 탐험 공간">
-<div class="map-viewport" id="mapViewport" aria-label="시설 번호를 선택하여 탐험하는 스마트팜 지도"><div class="map-world" id="mapWorld"><img class="master-image" id="masterImage" src="assets/farm-master.png" alt="유리 온실, 관수 설비, 수직농장, 노지, 선별 시설과 관제센터가 연결된 건축 디오라마" draggable="false"><div id="markers"></div></div></div>
-<div class="scene" id="scene" hidden><div class="scene-image-wrap" id="sceneWrap"><img id="sceneImage" alt="" draggable="false"><div id="sceneShade" aria-hidden="true"></div><div id="sceneOverlays" class="scene-overlays"></div></div></div>
-<div class="scene-nav" id="sceneNav" hidden><button class="back-button" id="backMap"><span aria-hidden="true">←</span> 전체 지도</button><div class="scene-pagination"><button class="icon-button" id="prevSite" aria-label="이전 시설"></button><span id="sceneIndex">01 / 08</span><button class="icon-button" id="nextSite" aria-label="다음 시설"></button></div></div>
-<div class="map-caption" id="mapCaption"><span class="eyebrow">THE CONNECTED FARM</span><p>번호를 누르면, 새로운 가능성이 열립니다.</p></div>
-<div class="map-tools" id="mapTools" hidden><button class="icon-button" id="zoomIn" aria-label="지도 확대"></button><button class="icon-button" id="zoomOut" aria-label="지도 축소"></button><button class="icon-button" id="fitMap" aria-label="지도 전체 맞춤"></button></div>
-<button class="list-toggle" id="listToggle" hidden aria-expanded="false" aria-controls="siteList">탐험 지점 <span aria-hidden="true">☰</span></button>
-<nav class="site-list" id="siteList" aria-label="탐험 지점 목록" hidden></nav>
-<div class="scene-credit" id="sceneCredit" hidden>AI 생성 건축 시각화 · 교육용 가상 공간</div>
-</section>
-<aside class="detail-panel" id="detailPanel" hidden aria-labelledby="detailTitle"><div class="panel-scroll" id="panelScroll"><div class="detail-topline"><p class="eyebrow" id="detailEyebrow"></p><button class="icon-button" id="closePanel" aria-label="시설 닫고 전체 지도"></button></div><h2 id="detailTitle" tabindex="-1"></h2><p class="detail-description" id="detailDescription"></p><p class="career"><span>연결 진로</span><strong id="detailCareer"></strong></p><div class="section-rule"></div><div class="mission-title"><span>직접 해보기</span><span id="missionBadge"></span></div><div id="simulation"></div></div><div class="panel-footer"><span id="panelProgress">탐험 0 / 8</span><button class="text-button" id="panelNext">다음 지점 <span aria-hidden="true">→</span></button></div></aside>
-</main>
-<footer class="bottom-bar"><span class="educational-note"><span class="status-dot"></span>교육용 가상 시뮬레이션<span class="desktop-note"> · 실제 재배 지침이 아닙니다</span></span><div class="journey" id="journey" hidden><div id="journeySteps" aria-label="8개 미션 진행"></div><span id="journeyCount">0 / 8</span></div><span class="bottom-end">OBSERVE · CONTROL · UNDERSTAND</span></footer>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-<dialog id="infoDialog" aria-labelledby="dialogTitle"><div class="dialog-top"><span class="eyebrow">FARM ATLAS / LEARNING LAB</span><button class="icon-button" id="closeDialog" aria-label="대화상자 닫기"></button></div><div id="dialogBody"></div></dialog>
-<script src="simulations.js"></script><script src="app.js"></script>
-</body></html>
+<body class="flex flex-col">
+
+  <!-- 상단 통합 네비게이션 바 -->
+  <header class="h-16 px-4 md:px-7 bg-[#FFFFFC] border-b border-[#E3E2DA] flex items-center justify-between z-30 shrink-0">
+    <div class="flex items-center gap-3 min-w-0">
+      <button
+        type="button"
+        onclick="returnToMap()"
+        class="w-9 h-9 rounded-lg bg-[#183D35] text-[#FAFAF7] flex items-center justify-center shrink-0 hover:bg-[#235247] transition cursor-pointer"
+        aria-label="전체 단지 지도로 이동"
+      >
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 20V10l9-6 9 6v10" />
+          <path d="M9 20v-7h6v7" />
+          <path d="M12 4v16" />
+        </svg>
+      </button>
+      <div class="truncate">
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-base md:text-lg font-bold tracking-[0.06em] text-[#183D35]">FARM ATLAS</h1>
+          <span class="hidden sm:inline-block text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#FAFAF7] border border-[#E3E2DA] text-[#686E67]">
+            미래 농축수산업 기술 체험관
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 md:gap-2.5 shrink-0">
+      <!-- 이미지 다시 렌더링 버튼 -->
+      <button
+        type="button"
+        onclick="reloadCurrentImage()"
+        title="현재 화면의 이미지를 다시 불러옵니다"
+        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E3E2DA] text-[#183D35] text-xs font-medium hover:bg-[#F3F2EC] transition cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span class="hidden md:inline">이미지 다시 불러오기</span>
+      </button>
+
+      <!-- 전체 탐험 진행률 -->
+      <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA] text-xs md:text-sm">
+        <span class="text-[#686E67] hidden sm:inline">탐험 진행률</span>
+        <span id="header-progress" class="font-bold text-[#183D35] tabular-nums">0 / 6</span>
+      </div>
+
+      <!-- 체험 결과 요약 -->
+      <button
+        type="button"
+        onclick="openSummaryModal()"
+        class="px-3 py-1.5 rounded-lg bg-white border border-[#E3E2DA] text-[#183D35] text-xs md:text-sm font-medium hover:bg-[#F3F2EC] transition cursor-pointer"
+      >
+        결과 요약
+      </button>
+
+      <!-- 전체 지도로 복귀 -->
+      <button
+        id="btn-back-map"
+        type="button"
+        onclick="returnToMap()"
+        class="hidden items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#183D35] text-[#FAFAF7] text-xs md:text-sm font-medium hover:bg-[#235247] transition cursor-pointer"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+        <span>전체 지도</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <main class="relative flex-1 w-full h-full overflow-hidden bg-[#FAFAF7]">
+
+    <!-- 1. 전체 단지 조감도 화면 -->
+    <section id="map-screen" class="relative w-full h-full flex items-center justify-center overflow-hidden p-3 md:p-6">
+      <div id="map-viewport" class="relative w-full h-full max-w-[1440px] flex items-center justify-center">
+        <div class="relative w-full max-h-full aspect-[16/9] rounded-2xl border border-[#E3E2DA] bg-[#F2F1EB] overflow-hidden">
+
+          <!-- AI 생성 고화질 건축 모형 전체 조감도 -->
+          <img
+            id="master-map-img"
+            alt="미래 농축수산업 기술 단지 6개 시설 건축 모형 조감도"
+            class="render-photo w-full h-full object-cover block pointer-events-none"
+          />
+
+          <!-- 조감도 렌더링 로딩 상태 -->
+          <div id="map-loader" class="shimmer-box absolute inset-0 bg-[#F4F3ED] flex flex-col items-center justify-center gap-3 z-10 p-6 text-center">
+            <div class="w-9 h-9 rounded-full border-2 border-[#183D35]/20 border-t-[#183D35] animate-spin"></div>
+            <div class="space-y-1">
+              <p class="text-sm md:text-base font-semibold text-[#183D35]">미래 농축수산업 단지 조감도를 불러오는 중입니다</p>
+              <p class="text-xs text-[#686E67]">6개 체험시설을 조감도에서 둘러보세요.</p>
+            </div>
+          </div>
+
+          <!-- 조감도 로드 실패 안내 -->
+          <div id="map-error" class="hidden absolute inset-0 bg-[#F4F3ED] flex-col items-center justify-center gap-3 z-20 p-6 text-center">
+            <p class="text-sm font-semibold text-[#183D35]">실사 조감도 이미지를 불러오지 못했습니다.</p>
+            <p class="text-xs text-[#686E67] max-w-md">조감도를 불러오는 중 문제가 생겼습니다. 다시 시도해 주세요.</p>
+            <button
+              type="button"
+              onclick="loadMasterMapImage()"
+              class="px-4 py-2 rounded-lg bg-[#183D35] text-white text-xs font-semibold hover:bg-[#235247] transition cursor-pointer"
+            >
+              조감도 다시 불러오기
+            </button>
+          </div>
+
+          <!-- 01~06 시설 인터랙티브 마커 레이어 -->
+          <div id="map-markers-layer" class="absolute inset-0 z-20"></div>
+
+          <!-- 하단 단지 안내 캡션 -->
+          <div class="absolute bottom-3 left-3 right-3 md:left-5 md:right-auto bg-[#FFFFFC]/96 backdrop-blur-md border border-[#183D35]/20 shadow-md rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 z-20">
+            <div class="flex items-center gap-2 text-xs md:text-sm text-[#183D35] font-semibold">
+              <span class="w-2 h-2 rounded-full bg-[#246346]"></span>
+              <span>탐험할 체험시설(01–06)을 선택해 내부 설비를 조작하고 미션을 해결하세요.</span>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] text-[#4A504A] font-medium">
+              <span id="prefetch-status" class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#EBF4EE] border border-[#246346]/25 text-[#183D35] font-semibold"></span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#183D35] inline-block"></span> 미체험</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#B86B1A] inline-block"></span> 방문</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#246346] inline-block"></span> 미션 완료</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 개별 시설 내부 체험 화면 -->
+    <section
+      id="facility-view"
+      class="hidden opacity-0 absolute inset-0 bg-[#FAFAF7] flex flex-col lg:flex-row overflow-hidden z-20"
+    >
+      <!-- 좌측/상단: 실사 시설 공간 뷰 + 센서 핫스팟 + 작동 오버레이 -->
+      <div class="relative flex-1 h-[50%] lg:h-full p-3 md:p-5 flex items-center justify-center">
+        <div id="facility-stage" class="relative w-full h-full max-w-[1120px] max-h-full rounded-2xl bg-[#EAEAE2] border border-[#E3E2DA] overflow-hidden flex items-center justify-center">
+
+          <!-- AI 생성 고화질 실사 시설 내부 사진 -->
+          <img
+            id="facility-photo-img"
+            alt="체험시설 내부 고화질 이미지"
+            class="render-photo w-full h-full object-cover block pointer-events-none"
+          />
+
+          <!-- 시설 이미지 생성 로딩 -->
+          <div id="facility-loader" class="shimmer-box absolute inset-0 bg-[#F4F3ED] flex flex-col items-center justify-center gap-3 z-20 p-6 text-center">
+            <div class="w-9 h-9 rounded-full border-2 border-[#183D35]/20 border-t-[#183D35] animate-spin"></div>
+            <div class="space-y-1">
+              <p id="facility-loader-title" class="text-sm md:text-base font-semibold text-[#183D35]">시설 이미지를 불러오는 중입니다</p>
+              <p class="text-xs text-[#686E67]">실제 농축수산업 현장을 반영한 공간 이미지를 렌더링 중입니다.</p>
+            </div>
+          </div>
+
+          <!-- 시설 이미지 오류 -->
+          <div id="facility-error" class="hidden absolute inset-0 bg-[#F4F3ED] flex-col items-center justify-center gap-3 z-20 p-6 text-center">
+            <p class="text-sm font-semibold text-[#183D35]">시설 내부 이미지를 불러오지 못했습니다.</p>
+            <button
+              type="button"
+              onclick="retryFacilityPhoto()"
+              class="px-4 py-2 rounded-lg bg-[#183D35] text-white text-xs font-semibold hover:bg-[#235247] transition cursor-pointer"
+            >
+              다시 불러오기
+            </button>
+          </div>
+
+          <!-- 설비 작동 광학/데이터 오버레이 레이어 (사진을 가리지 않는 절제된 효과) -->
+          <div id="facility-fx-layer" class="absolute inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+          <!-- 센서·설비 설명 핫스팟 레이어 -->
+          <div id="facility-hotspots-layer" class="absolute inset-0 z-20 pointer-events-none"></div>
+
+          <!-- 핫스팟 선택 시 나타나는 설비 설명 팝오버 -->
+          <div id="hotspot-popover" class="hidden absolute bottom-20 left-3 md:left-5 max-w-xs bg-[#FFFFFC] border border-[#183D35]/25 rounded-xl p-3.5 z-30 shadow-lg">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div id="popover-tag" class="text-[10px] font-bold uppercase tracking-wider text-[#246346]">센서·설비 안내</div>
+                <div id="popover-title" class="text-sm font-bold text-[#183D35] mt-0.5"></div>
+              </div>
+              <button type="button" onclick="closeHotspotPopover()" class="text-[#4A504A] hover:text-[#183D35] text-xs font-bold px-1.5 py-0.5 cursor-pointer">닫기</button>
+            </div>
+            <p id="popover-desc" class="text-xs text-[#2B302D] leading-relaxed mt-1.5"></p>
+          </div>
+
+          <!-- 상단 좌측: 교육용 가상 데이터 고지 -->
+          <div class="absolute top-3 left-3 px-3 py-1.5 rounded-lg bg-[#FFFFFC]/96 backdrop-blur-md border border-[#183D35]/20 shadow-sm text-[11px] font-medium text-[#2B302D] z-20">
+            교육용 가상 시뮬레이션 · 적정 범위는 품종과 생육·사육 단계에 따라 달라질 수 있습니다
+          </div>
+
+          <!-- 하단 좌측: 시설 타이틀 & 미션 달성 여부 배지 -->
+          <div class="absolute bottom-3 left-3 md:bottom-4 md:left-4 px-3.5 py-2.5 rounded-xl bg-[#FFFFFC]/96 backdrop-blur-md border border-[#183D35]/20 shadow-md z-20 flex flex-wrap items-center gap-2.5">
+            <span id="stage-code" class="text-xs font-bold px-2 py-0.5 rounded bg-[#183D35] text-white tabular-nums">01</span>
+            <h2 id="stage-name" class="text-sm md:text-base font-bold text-[#183D35]">스마트 온실</h2>
+            <span id="stage-subject" class="text-xs font-medium text-[#4A504A] hidden sm:inline">토마토 생육 환경 관리</span>
+            <span id="stage-mission-pill" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FAFAF7] border border-[#183D35]/20 text-[#2B302D]">미션 진행 중</span>
+          </div>
+              <button type="button" onclick="closeHotspotPopover()" class="text-[#686E67] hover:text-[#183D35] text-xs font-bold px-1.5 py-0.5 cursor-pointer">닫기</button>
+            </div>
+            <p id="popover-desc" class="text-xs text-[#2B302D] leading-relaxed mt-1.5"></p>
+          </div>
+
+          <!-- 상단 좌측: 교육용 가상 데이터 고지 -->
+          <div class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-[#FFFFFC]/90 backdrop-blur-md border border-[#E3E2DA] text-[11px] text-[#686E67] z-20">
+            교육용 가상 시뮬레이션 · 적정 범위는 품종과 생육·사육 단계에 따라 달라질 수 있습니다
+          </div>
+
+          <!-- 하단 좌측: 시설 타이틀 & 미션 달성 여부 배지 -->
+          <div class="absolute bottom-3 left-3 md:bottom-4 md:left-4 px-3.5 py-2.5 rounded-xl bg-[#FFFFFC]/92 backdrop-blur-md border border-[#E3E2DA] z-20 flex flex-wrap items-center gap-2.5">
+            <span id="stage-code" class="text-xs font-bold px-2 py-0.5 rounded bg-[#183D35] text-white tabular-nums">01</span>
+            <h2 id="stage-name" class="text-sm md:text-base font-bold text-[#183D35]">스마트 온실</h2>
+            <span id="stage-subject" class="text-xs text-[#686E67] hidden sm:inline">토마토 생육 환경 관리</span>
+            <span id="stage-mission-pill" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FAFAF7] border border-[#E3E2DA] text-[#686E67]">미션 진행 중</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 우측/하단: 실시간 데이터, 설비 제어, 기술·진로 패널 -->
+      <aside class="w-full lg:w-[430px] xl:w-[460px] h-[50%] lg:h-full bg-[#FFFFFC] border-t lg:border-t-0 lg:border-l border-[#E3E2DA] flex flex-col overflow-hidden">
+        <!-- 패널 상단 탭 -->
+        <div class="px-4 pt-3 pb-2 border-b border-[#E3E2DA] flex items-center justify-between gap-2 shrink-0 bg-[#FFFFFC]">
+          <div class="flex items-center gap-1.5 bg-[#FAFAF7] p-1 rounded-lg border border-[#E3E2DA]">
+            <button type="button" id="tab-btn-control" onclick="switchSideTab('control')" class="px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer bg-[#183D35] text-white">
+              데이터 · 설비 제어
+            </button>
+            <button type="button" id="tab-btn-career" onclick="switchSideTab('career')" class="px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer text-[#686E67] hover:text-[#183D35]">
+              핵심 기술 · 진로
+            </button>
+          </div>
+          <button
+            type="button"
+            onclick="resetActiveFacility()"
+            class="px-2.5 py-1.5 rounded-lg border border-[#E3E2DA] text-[11px] font-semibold text-[#686E67] hover:text-[#183D35] hover:bg-[#FAFAF7] transition cursor-pointer"
+          >
+            다시 체험
+          </button>
+        </div>
+
+        <!-- 탭 1: 데이터 & 미션 & 설비 조작 -->
+        <div id="tab-panel-control" class="flex-1 overflow-y-auto p-4 md:p-5 space-y-4">
+          <!-- 미션 상태 카드 -->
+          <div id="mission-card" class="p-3.5 rounded-xl border border-[#E3E2DA] bg-[#FAFAF7] space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[#183D35]">체험 미션</span>
+              <span id="mission-status-text" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white border border-[#E3E2DA] text-[#183D35] tabular-nums">목표 유지 0 / 5초</span>
+            </div>
+            <p id="mission-desc" class="text-xs text-[#2B302D] leading-relaxed"></p>
+            <div class="w-full h-2 rounded-full bg-[#E3E2DA] overflow-hidden">
+              <div id="mission-progress-bar" class="h-full bg-[#246346] transition-all duration-300" style="width: 0%;"></div>
+            </div>
+            <div id="mission-action-hint" class="text-xs font-semibold text-[#183D35] pt-0.5"></div>
+          </div>
+
+          <!-- 실시간 측정 데이터 그리드 -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#686E67]">실시간 가상 계측 데이터</span>
+              <span id="env-overall-badge" class="text-[11px] font-bold px-2 py-0.5 rounded">상태 확인</span>
+            </div>
+            <div id="metrics-grid" class="grid grid-cols-2 gap-2.5"></div>
+          </div>
+
+          <!-- 설비 조작 컨트롤 영역 -->
+          <div class="space-y-2.5">
+            <div class="text-xs font-bold text-[#686E67]">설비 제어 패널</div>
+            <div id="controls-container" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- 탭 2: 핵심 기술 및 진로 탐색 -->
+        <div id="tab-panel-career" class="hidden flex-1 overflow-y-auto p-4 md:p-5 space-y-4">
+          <div id="career-content" class="space-y-4"></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- 3. 학습 결과 요약 모달 -->
+    <div id="summary-modal" class="hidden fixed inset-0 bg-[#183D35]/35 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="w-full max-w-3xl max-h-[88vh] bg-[#FFFFFC] border border-[#E3E2DA] rounded-2xl flex flex-col overflow-hidden">
+        <div class="px-6 py-4 border-b border-[#E3E2DA] flex items-center justify-between bg-[#FAFAF7]">
+          <div>
+            <h2 class="text-base md:text-lg font-bold text-[#183D35]">FARM ATLAS 체험 결과 요약</h2>
+            <p class="text-xs text-[#686E67] mt-0.5">완료한 체험시설의 핵심 기술과 관련 미래 직업을 한눈에 확인하세요.</p>
+          </div>
+          <button type="button" onclick="closeSummaryModal()" class="px-3 py-1.5 rounded-lg border border-[#E3E2DA] bg-white text-xs font-semibold text-[#183D35] hover:bg-[#F3F2EC] cursor-pointer">
+            닫기
+          </button>
+        </div>
+
+        <div id="summary-body" class="flex-1 overflow-y-auto p-5 md:p-6 space-y-4"></div>
+
+        <div class="px-6 py-3.5 border-t border-[#E3E2DA] bg-[#FAFAF7] flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onclick="requestResetAllProgress()"
+            id="btn-reset-all"
+            class="px-3.5 py-2 rounded-lg border border-[#B9382C]/30 bg-white text-[#B9382C] text-xs font-semibold hover:bg-[#FDEEEC] transition cursor-pointer"
+          >
+            전체 체험 기록 초기화
+          </button>
+          <button
+            type="button"
+            onclick="closeSummaryModal()"
+            class="px-4 py-2 rounded-lg bg-[#183D35] text-white text-xs font-semibold hover:bg-[#235247] transition cursor-pointer"
+          >
+            탐험 계속하기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 토스트 알림 -->
+    <div
+      id="toast-box"
+      class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-xl bg-[#183D35] text-[#FAFAF7] text-xs md:text-sm font-medium opacity-0 transition-opacity duration-300 z-50"
+    ></div>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * FARM ATLAS 2 — 미래 농축수산업 기술 체험관
+     * - 공개 웹용 시설 이미지와 단지 조감도
+     * - 6개 체험시설(스마트 온실, 수직농장, 노지 스마트팜, 스마트 축산, 스마트 양식, AI 수확·선별 센터)
+     * - 점진적 가상 데이터 시뮬레이션, 설비 제어, 센서 핫스팟, 미션 완료, 진로 탐색, 로컬 저장소 연동
+     * =========================================================================
+     */
+
+    const STORAGE_KEY = 'farm_atlas_v2_progress';
+
+    // 6개 체험시설 마스터 데이터
+    const FACILITIES = [
+      {
+        id: '01',
+        name: '스마트 온실',
+        subject: '토마토 생육 환경 관리',
+        x: 22,
+        y: 31,
+        missionDesc:
+          '한여름 온실의 온도와 일사량이 지나치게 높아졌습니다. 환기팬·천창·차광막·포그 장치를 조절해 온도 22~26°C, 습도 60~75%, 일사량 450~650 W/m²를 5초간 유지하세요.',
+        hotspots: [
+          { x: 50, y: 16, tag: '환경 제어 설비', title: '지붕 천창 및 차광막', desc: '강한 태양광을 차단하고 상부에 모인 뜨거운 공기를 외부로 배출해 온실 내부 열부하를 낮춥니다.' },
+          { x: 22, y: 24, tag: '공조 설비', title: '배기 환기팬', desc: '온실 내부 공기를 강제 순환시켜 열기와 과습을 배출하고 작물 주변의 CO₂ 공급을 돕습니다.' },
+          { x: 78, y: 36, tag: '가습·냉각 설비', title: '고압 포그 분사 노즐', desc: '미세한 물입자를 안개처럼 분사해 기화열로 실내 온도를 낮추고 건조한 습도를 보충합니다.' },
+          { x: 52, y: 58, tag: '계측 센서', title: '복합 환경 센서', desc: '온도, 상대습도, 일사량, 이산화탄소 농도를 실시간으로 측정해 제어 장치에 전달합니다.' }
+        ],
+        coreTech: [
+          '복합 환경제어 시스템: 온도·습도·일사량·CO₂ 센서가 수집한 데이터를 바탕으로 환기·차광·포그 설비를 연동 제어합니다.',
+          '기화 냉각 및 광량 제어: 차광막으로 과도한 복사열을 줄이고, 포그 분사의 기화열을 이용해 여름철 고온 스트레스를 완화합니다.'
+        ],
+        careers: [
+          { title: '스마트팜 운영자', desc: '온실의 환경·생육 데이터를 매일 분석해 작물에 맞는 재배 전략과 설비 제어 계획을 수립합니다.' },
+          { title: '시설원예 전문가', desc: '토마토·파프리카 등 시설 작물의 생리 특성을 연구하고 최적의 생육 환경 기준(재배 레시피)을 설계합니다.' },
+          { title: '환경 제어 엔지니어', desc: '센서와 환기팬·천창·포그 등 구동기를 연결하는 자동 제어 알고리즘과 설비 시스템을 개발·유지보수합니다.' }
+        ]
+      },
+      {
+        id: '02',
+        name: '수직농장',
+        subject: 'LED와 양액을 이용한 상추 재배',
+        x: 50,
+        y: 29,
+        missionDesc:
+          '광량과 양액 상태가 상추 재배에 적합하지 않습니다. LED 밝기, 냉방 장치, 양액 EC(1.2~1.6)·pH(5.8~6.4) 및 순환 펌프를 조절해 적정 환경을 5초간 유지하세요.',
+        hotspots: [
+          { x: 26, y: 28, tag: '광 제어 설비', title: '식물 생장용 LED 조명', desc: '태양광 대신 광합성에 필요한 파장과 광량(PPFD)을 정밀하게 공급해 계절과 날씨에 관계없이 재배합니다.' },
+          { x: 52, y: 18, tag: '공조 설비', title: '실내 냉방·공조 장치', desc: 'LED 조명에서 발생하는 열을 제거하고 밀폐된 실내 온도를 엽채류 적정 범위(18~22°C)로 유지합니다.' },
+          { x: 76, y: 74, tag: '양액 설비', title: '양액 탱크 및 순환 펌프', desc: '물과 필수 무기양분을 일정한 농도(EC)와 산도(pH)로 배합해 다층 재배 베드에 순환 공급합니다.' }
+        ],
+        coreTech: [
+          '인공광 광합성 최적화: LED 출력(PPFD)을 조절해 엽채류의 생장 속도와 에너지 효율의 균형을 맞춥니다.',
+          '순환식 수경재배 양액 제어: 양액의 전기전도도(EC)와 산도(pH)를 정밀하게 보정해 뿌리의 양분 흡수 효율을 극대화합니다.'
+        ],
+        careers: [
+          { title: '식물공장 운영자', desc: '밀폐형 수직농장의 생산 일정, 광량, 공조, 양액 순환 시스템을 통합 관리해 연중 안정적으로 작물을 생산합니다.' },
+          { title: '식물 생육 연구원', desc: '작물별 최적 광파장, 양액 조성, 기능성 성분 증대 조건을 실험하고 데이터화합니다.' },
+          { title: 'LED 조명 엔지니어', desc: '식물 광합성 효율을 높이면서 발열과 전력 소비를 줄이는 고효율 농업용 LED 광원 및 제어기를 설계합니다.' }
+        ]
+      },
+      {
+        id: '03',
+        name: '노지 스마트팜',
+        subject: '드론과 데이터를 활용한 정밀 농업',
+        x: 78,
+        y: 31,
+        missionDesc:
+          '일부 농경지의 토양이 건조해지고 있습니다. 먼저 드론으로 농경지를 스캔해 수분 지도를 확인한 뒤, 건조한 구역에만 선택 관수해 4개 구역 모두 35~50%를 5초간 유지하세요.',
+        hotspots: [
+          { x: 26, y: 24, tag: '항공 모니터링', title: '농업용 드론', desc: '넓은 농경지를 빠르게 비행하며 다분광·영상 촬영으로 구역별 작물 생육 상태와 수분 부족 구역을 파악합니다.' },
+          { x: 56, y: 48, tag: '자동화 장비', title: '자율주행 농기계', desc: 'RTK-GPS 정밀 위치 정보를 활용해 설정된 경로를 따라 파종·시비·방제 작업을 자동으로 수행합니다.' },
+          { x: 74, y: 68, tag: '필드 센서', title: '구역별 토양 수분 센서', desc: '각 구역의 토양 수분 함량을 실시간 측정해 물이 필요한 구역에만 선택적으로 관수하도록 돕습니다.' }
+        ],
+        coreTech: [
+          '드론·센서 기반 변량 관리: 농경지 전체에 똑같이 물과 비료를 주지 않고, 구역별 데이터에 따라 필요한 곳에만 정밀 투입합니다.',
+          '자율주행 정밀 농작업: 위성 항법(RTK-GPS)과 경로 계획 알고리즘으로 넓은 노지의 노동력을 절감하고 작업 정밀도를 높입니다.'
+        ],
+        careers: [
+          { title: '정밀농업 전문가', desc: '토양·기상·위성·드론 데이터를 종합 분석해 구역별 맞춤 관수 및 시비 처방 지도를 작성합니다.' },
+          { title: '농업용 드론 운용 전문가', desc: '드론을 활용한 작황 예찰, 병해충 조기 탐지, 정밀 항공 방제 및 비행 경로 설계를 담당합니다.' },
+          { title: '자율주행 농기계 개발자', desc: '트랙터·이앙기 등 농기계에 센서 융합, 장애물 인식, 정밀 경로 추종 소프트웨어를 개발합니다.' }
+        ]
+      },
+      {
+        id: '04',
+        name: '스마트 축산',
+        subject: '젖소의 사육 환경 및 건강 관리',
+        x: 22,
+        y: 69,
+        missionDesc:
+          '축사 내부의 온도와 암모니아 농도가 높아졌습니다. 환기팬과 냉방 장치를 조절해 적정 사육 환경을 맞추고, 활동량·섭취량이 평소보다 낮은 개체를 찾아 추가 관찰 대상으로 지정하세요.',
+        hotspots: [
+          { x: 30, y: 20, tag: '환경 제어 설비', title: '대형 축사 환기팬', desc: '축사 내부의 열기와 암모니아 가스, 습기를 빠르게 배출해 가축의 호흡기 건강과 쾌적한 환경을 유지합니다.' },
+          { x: 50, y: 68, tag: '자동화 설비', title: '자동 사료 공급기', desc: '정해진 시간과 배합 비율에 맞춰 신선한 사료를 자동으로 급여하고 사료 잔량을 관리합니다.' },
+          { x: 76, y: 56, tag: '생체 모니터링', title: '개체별 활동량·섭취 센서', desc: '각 젖소의 활동량과 사료 섭취량 변화를 추적해 평소와 다른 이상 징후가 보이면 추가 관찰 알림을 보냅니다.' }
+        ],
+        coreTech: [
+          '축사 복합 환경·악취 제어: 온도·습도·암모니아 센서를 연동해 고온 스트레스와 유해 가스를 자동으로 저감합니다.',
+          '개체별 행동 데이터 모니터링: 웨어러블·영상 센서로 활동량과 섭취량 변화를 감지해 조기 관찰과 사양 관리를 지원합니다.'
+        ],
+        careers: [
+          { title: '스마트 축산 관리자', desc: '축사 환경 데이터와 개체별 생체 지표를 통합 관리해 가축의 복지와 생산성을 높이는 농장을 운영합니다.' },
+          { title: '동물 생명과학 연구원', desc: '가축의 영양·생리·행동 데이터를 분석해 스트레스 저감 사육 모델과 맞춤형 사료 배합을 연구합니다.' },
+          { title: '축산 자동화 엔지니어', desc: '자동 착유 로봇, 사료 급이기, 축사 환기·냉방 제어 시스템을 설계하고 현장에 구축합니다.' }
+        ]
+      },
+      {
+        id: '05',
+        name: '스마트 양식',
+        subject: '어류의 수질 및 사육 환경 관리',
+        x: 50,
+        y: 71,
+        missionDesc:
+          '수조의 용존산소(DO)가 부족하고 과다 급이로 수질이 악화되고 있습니다. 산소 공급기·여과 장치·수온 조절기(18~21°C)와 급이량을 적절히 조절해 수질을 회복하고 5초간 유지하세요.',
+        hotspots: [
+          { x: 26, y: 58, tag: '산소 제어 설비', title: '용존산소(DO) 공급기', desc: '수조 내부에 미세 기포 형태로 산소를 공급해 어류의 호흡에 필요한 용존산소 농도(6.5~9.0 mg/L)를 유지합니다.' },
+          { x: 50, y: 32, tag: '수질 정화 설비', title: '순환 여과 장치', desc: '남은 먹이와 배설물 등 부유 물질을 걸러내 수조 탁도를 낮추고 깨끗한 사육수를 재순환합니다.' },
+          { x: 74, y: 52, tag: '급이 자동화', title: '자동 급이기', desc: '어류의 성장 단계와 수질 상태에 맞춰 정량의 먹이를 공급하며, 과다 급이로 인한 수질 오염을 방지합니다.' }
+        ],
+        coreTech: [
+          '순환여과식(RAS) 수질 자동 제어: 수온·용존산소(DO)·pH·탁도 센서를 실시간 모니터링해 여과기와 산소 공급기를 연동합니다.',
+          '스마트 급이 최적화: 어류의 섭식 활동과 수질 변화를 고려해 먹이 손실과 수질 악화를 동시에 줄입니다.'
+        ],
+        careers: [
+          { title: '스마트 양식 전문가', desc: '실내 순환여과 양식장의 수질·수온·급이 데이터를 종합 관리하며 친환경·고효율 수산물 생산을 이끕니다.' },
+          { title: '수산생명과학 연구원', desc: '어종별 최적 수질 조건, 친환경 사료 개발, 질병 예방 및 생육 데이터를 연구합니다.' },
+          { title: '수질 관리 엔지니어', desc: '수질 센서 네트워크, 고효율 생물학적 여과 시스템, 용존산소 제어 설비를 설계하고 운영합니다.' }
+        ]
+      },
+      {
+        id: '06',
+        name: 'AI 수확·선별 센터',
+        subject: 'AI 이미지 인식과 농산물 자동 분류',
+        x: 78,
+        y: 69,
+        missionDesc:
+          '서로 다른 품질의 사과가 섞여 있습니다. 특품 기준(크기 75~80mm, 착색률 80~85%)과 외관 결함 자동 분리를 설정한 뒤, 컨베이어·AI 카메라·자동 분류 장치를 가동해 6개 이상 정확히 분류하세요.',
+        hotspots: [
+          { x: 46, y: 36, tag: 'AI 비전 장치', title: '고속 광학 AI 카메라', desc: '컨베이어 위를 지나는 농산물을 다각도로 촬영해 크기, 착색률(색상), 멍·흠집 같은 외관 결함을 실시간 분석합니다.' },
+          { x: 30, y: 66, tag: '이송·계측 장치', title: '컨베이어 벨트 및 무게 센서', desc: '농산물을 일정한 간격으로 이송하면서 개체별 정확한 무게(g)를 자동으로 측정합니다.' },
+          { x: 74, y: 60, tag: '분류 구동기', title: '자동 등급 분류 장치', desc: '설정된 품질 기준에 따라 농산물을 특품·상품·가공용 라인으로 신속하고 정확하게 분류합니다.' }
+        ],
+        coreTech: [
+          '머신비전 영상 판별: 카메라 영상과 무게 센서 데이터를 결합해 크기·색상·외관 결함을 사람보다 빠르고 일관되게 판별합니다.',
+          '규칙 기반·AI 자동 선별: 출하 목적에 맞게 등급 기준을 유연하게 설정하고 자동 분류기로 포장 효율을 높입니다.'
+        ],
+        careers: [
+          { title: 'AI 개발자', desc: '농산물의 결함·당도·숙도를 정확하게 판별하는 딥러닝 컴퓨터 비전 모델을 학습하고 고도화합니다.' },
+          { title: '머신비전 엔지니어', desc: '고속 카메라, 조명 광학계, 영상 처리 파이프라인을 결합해 선별 라인의 인식 정확도를 설계합니다.' },
+          { title: '농업 로봇 엔지니어', desc: '농산물에 상처를 주지 않고 빠르고 정교하게 집어 분류하는 그리퍼와 수확·선별 로봇을 개발합니다.' },
+          { title: '품질 관리 전문가', desc: '농산물 등급 표준을 수립하고 선별 데이터를 분석해 출하 품질과 유통 신뢰도를 관리합니다.' }
+        ]
+      }
+    ];
+
+    // 06번 AI 수확·선별 센터 교육용 가상 사과 샘플 데이터셋
+    const APPLE_SAMPLES = [
+      { size: 82, weight: 295, color: 88, defect: false },
+      { size: 73, weight: 240, color: 78, defect: false },
+      { size: 79, weight: 278, color: 84, defect: true },
+      { size: 84, weight: 310, color: 91, defect: false },
+      { size: 76, weight: 262, color: 82, defect: false },
+      { size: 68, weight: 215, color: 72, defect: true },
+      { size: 81, weight: 288, color: 86, defect: false },
+      { size: 74, weight: 248, color: 79, defect: false },
+      { size: 78, weight: 274, color: 85, defect: false },
+      { size: 80, weight: 282, color: 76, defect: true },
+      { size: 77, weight: 266, color: 83, defect: false },
+      { size: 71, weight: 230, color: 75, defect: false }
+    ];
+
+    // 시설별 초기 시뮬레이션 상태 생성
+    function createInitialSim(id) {
+      const initMap = {
+        '01': {
+          temp: 33.4,
+          humidity: 42.0,
+          solar: 890,
+          co2: 520,
+          fanOn: false,
+          skylightOpen: false,
+          shadeLevel: 0,
+          fogOn: false,
+          holdSec: 0
+        },
+        '02': {
+          ledBrightness: 25,
+          ppfd: 75,
+          temp: 25.8,
+          ec: 0.85,
+          ph: 7.1,
+          coolingOn: false,
+          pumpOn: false,
+          holdSec: 0
+        },
+        '03': {
+          droneActive: false,
+          droneScanned: false,
+          tractorOn: false,
+          wastedWater: 0,
+          zones: {
+            A: { name: 'A구역 (북서)', moisture: 42.0, irrigating: false },
+            B: { name: 'B구역 (북동)', moisture: 21.0, irrigating: false },
+            C: { name: 'C구역 (남서)', moisture: 44.0, irrigating: false },
+            D: { name: 'D구역 (남동)', moisture: 23.0, irrigating: false }
+          },
+          holdSec: 0
+        },
+        '04': {
+          temp: 29.2,
+          humidity: 78.0,
+          ammonia: 18.5,
+          fanLevel: 0,
+          coolingOn: false,
+          feederOn: false,
+          cows: [
+            { code: '101호', activity: 96, intake: 98, needsWatch: false, flagged: false },
+            { code: '102호', activity: 93, intake: 95, needsWatch: false, flagged: false },
+            { code: '103호', activity: 58, intake: 62, needsWatch: true, flagged: false },
+            { code: '104호', activity: 95, intake: 94, needsWatch: false, flagged: false }
+          ],
+          holdSec: 0
+        },
+        '05': {
+          waterTemp: 24.5,
+          targetTemp: 24,
+          doLevel: 4.4,
+          ph: 7.4,
+          turbidity: 8.6,
+          oxygenOn: false,
+          filterOn: false,
+          feedMode: 'over',
+          holdSec: 0
+        },
+        '06': {
+          minSize: 70,
+          minColor: 70,
+          rejectDefect: false,
+          conveyorOn: false,
+          cameraOn: false,
+          sorterOn: false,
+          gradeA: 0,
+          gradeB: 0,
+          gradeC: 0,
+          totalProcessed: 0,
+          accurateCount: 0,
+          currentItem: null
+        }
+      };
+      return JSON.parse(JSON.stringify(initMap[id]));
+    }
+
+    // 전역 애플리케이션 상태
+    const state = {
+      activeId: null,
+      activeTab: 'control',
+      domReady: false,
+      isTransitioning: false,
+      resetConfirmPending: false,
+      visited: new Set(),
+      completed: new Set(),
+      sampleIdx: 0,
+      sims: {
+        '01': createInitialSim('01'),
+        '02': createInitialSim('02'),
+        '03': createInitialSim('03'),
+        '04': createInitialSim('04'),
+        '05': createInitialSim('05'),
+        '06': createInitialSim('06')
+      }
+    };
+
+    let simTimer = null;
+
+    // 초기화
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadProgressFromStorage();
+      renderMapMarkers();
+      updateHeaderProgress();
+      startSimulationLoop();
+      await loadMasterMapImage();
+      // 전체 지도가 준비되면 6개 시설 이미지를 백그라운드에서 미리 로드
+      prefetchFacilityPhotos();
+    });
+
+    // 로컬 저장소 불러오기/저장
+    function loadProgressFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.visited)) {
+          parsed.visited.forEach((id) => state.visited.add(id));
+        }
+        if (Array.isArray(parsed.completed)) {
+          parsed.completed.forEach((id) => state.completed.add(id));
+        }
+      } catch (e) {
+        // 로컬 저장소 접근 불가 환경 무시
+      }
+    }
+
+    function saveProgressToStorage() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            visited: Array.from(state.visited),
+            completed: Array.from(state.completed)
+          })
+        );
+      } catch (e) {
+        // 로컬 저장소 저장 실패 무시
+      }
+    }
+
+    // 게시 파일에 포함된 이미지를 사용합니다.
+    function preloadPhoto(source) {
+      const media = new Image();
+      media.src = source;
+      return media.decode();
+    }
+
+    async function prefetchFacilityPhotos() {
+      const status = document.getElementById('prefetch-status');
+      const results = await Promise.allSettled(
+        FACILITIES.map(fac => preloadPhoto(`assets/facility-${fac.id}.jpg`))
+      );
+      const readyCount = results.filter(result => result.status === 'fulfilled').length;
+      status.textContent = readyCount === FACILITIES.length
+        ? '전체 시설 이미지 준비 완료'
+        : `시설 이미지 사전 준비 ${readyCount}/${FACILITIES.length}`;
+    }
+
+    async function displayPhoto(source, imageId, loaderId, errorId, isCurrent) {
+      const image = document.getElementById(imageId);
+      const loader = document.getElementById(loaderId);
+      const error = document.getElementById(errorId);
+      image.classList.remove('loaded');
+      loader.classList.remove('hidden');
+      error.classList.add('hidden');
+      error.classList.remove('flex');
+
+      try {
+        await preloadPhoto(source);
+        if (!isCurrent()) return;
+        image.src = source;
+        image.classList.add('loaded');
+      } catch {
+        if (!isCurrent()) return;
+        error.classList.remove('hidden');
+        error.classList.add('flex');
+      }
+      if (isCurrent()) loader.classList.add('hidden');
+    }
+
+    function loadMasterMapImage() {
+      return displayPhoto('assets/master.jpg', 'master-map-img', 'map-loader', 'map-error', () => true);
+    }
+
+    function loadFacilityPhoto(facility) {
+      document.getElementById('facility-loader-title').textContent = `${facility.name} 이미지를 불러오는 중입니다`;
+      return displayPhoto(
+        `assets/facility-${facility.id}.jpg`, 'facility-photo-img', 'facility-loader', 'facility-error',
+        () => state.activeId === facility.id
+      );
+    }
+
+    function retryFacilityPhoto() {
+      const facility = FACILITIES.find(item => item.id === state.activeId);
+      if (facility) loadFacilityPhoto(facility);
+    }
+
+    function reloadCurrentImage() {
+      if (state.activeId) retryFacilityPhoto();
+      else loadMasterMapImage();
+    }
+
+    // 전체 지도 01~06 마커 렌더링
+    function renderMapMarkers() {
+      const layer = document.getElementById('map-markers-layer');
+      layer.innerHTML = '';
+
+      FACILITIES.forEach((fac) => {
+        const isDone = state.completed.has(fac.id);
+        const isVisited = state.visited.has(fac.id);
+
+        let badgeBg = 'bg-[#183D35] text-white';
+        let statusTag = '';
+        if (isDone) {
+          badgeBg = 'bg-[#246346] text-white';
+          statusTag = '<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#EBF4EE] text-[#246346]">완료</span>';
+        } else if (isVisited) {
+          badgeBg = 'bg-[#B86B1A] text-white';
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.left = `${fac.x}%`;
+        btn.style.top = `${fac.y}%`;
+        btn.className = 'map-marker absolute -translate-x-1/2 -translate-y-1/2 flex items-center cursor-pointer focus:outline-none';
+        btn.setAttribute('aria-label', `${fac.id} ${fac.name} 체험관 입장`);
+
+        btn.innerHTML = `
+          <span class="w-8 h-8 md:w-9 md:h-9 rounded-full border-2 border-white text-xs md:text-[13px] font-bold flex items-center justify-center shadow-md ${badgeBg}">
+            ${fac.id}
+          </span>
+          <span class="ml-2 px-3 py-1.5 rounded-lg bg-[#FFFFFC] border border-[#183D35]/25 text-[#183D35] text-xs md:text-[13px] font-bold whitespace-nowrap flex items-center shadow-md">
+            ${fac.name}${statusTag}
+          </span>
+        `;
+
+        btn.addEventListener('click', () => enterFacility(fac.id));
+        layer.appendChild(btn);
+      });
+    }
+
+    // 시설 선택 시 지도 확대 전환 후 입장
+    function enterFacility(facilityId) {
+      if (state.isTransitioning) return;
+      const facility = FACILITIES.find((f) => f.id === facilityId);
+      if (!facility) return;
+
+      state.visited.add(facilityId);
+      saveProgressToStorage();
+      renderMapMarkers();
+
+      state.isTransitioning = true;
+      state.domReady = false;
+
+      const viewport = document.getElementById('map-viewport');
+      const offsetX = (50 - facility.x) * 1.25;
+      const offsetY = (50 - facility.y) * 1.25;
+      viewport.style.transform = `scale(2.15) translate(${offsetX}%, ${offsetY}%)`;
+      viewport.style.opacity = '0.2';
+
+      setTimeout(() => {
+        state.isTransitioning = false;
+        openFacilityView(facility);
+      }, 460);
+    }
+
+    // 시설 내부 체험 화면 열기
+    function openFacilityView(facility) {
+      const mapScreen = document.getElementById('map-screen');
+      const facView = document.getElementById('facility-view');
+      const backBtn = document.getElementById('btn-back-map');
+
+      state.activeId = facility.id;
+      state.domReady = false;
+      closeHotspotPopover();
+
+      mapScreen.classList.add('hidden');
+      facView.classList.remove('hidden');
+      backBtn.classList.remove('hidden');
+      backBtn.classList.add('flex');
+
+      document.getElementById('stage-code').textContent = facility.id;
+      document.getElementById('stage-name').textContent = facility.name;
+      document.getElementById('stage-subject').textContent = facility.subject;
+      document.getElementById('mission-desc').textContent = facility.missionDesc;
+      updateMissionPill(facility.id);
+
+      // 사진 필터 초기화
+      document.getElementById('facility-photo-img').style.filter = 'none';
+
+      // 실사 이미지 로드
+      loadFacilityPhoto(facility);
+
+      // 센서·설비 핫스팟 배치
+      renderHotspots(facility);
+
+      // 시설 전용 오버레이 & 제어 UI 구축
+      buildFacilityFXLayer(facility.id);
+      buildFacilityControls(facility.id);
+      renderCareerTab(facility);
+      switchSideTab('control');
+
+      state.domReady = true;
+      syncActiveUI();
+      syncActiveFX();
+
+      requestAnimationFrame(() => {
+        facView.classList.remove('opacity-0');
+      });
+    }
+
+    // 전체 지도로 복귀
+    function returnToMap() {
+      if (!state.activeId || state.isTransitioning) return;
+      state.isTransitioning = true;
+      state.domReady = false;
+
+      const mapScreen = document.getElementById('map-screen');
+      const facView = document.getElementById('facility-view');
+      const viewport = document.getElementById('map-viewport');
+      const backBtn = document.getElementById('btn-back-map');
+
+      facView.classList.add('opacity-0');
+      closeHotspotPopover();
+
+      setTimeout(() => {
+        facView.classList.add('hidden');
+        backBtn.classList.add('hidden');
+        backBtn.classList.remove('flex');
+        mapScreen.classList.remove('hidden');
+
+        state.activeId = null;
+        state.isTransitioning = false;
+        renderMapMarkers();
+        updateHeaderProgress();
+
+        requestAnimationFrame(() => {
+          viewport.style.transform = 'scale(1) translate(0%, 0%)';
+          viewport.style.opacity = '1';
+        });
+      }, 280);
+    }
+
+    // 탭 전환 (설비 제어 / 핵심 기술·진로)
+    function switchSideTab(tabName) {
+      state.activeTab = tabName;
+      const btnCtrl = document.getElementById('tab-btn-control');
+      const btnCareer = document.getElementById('tab-btn-career');
+      const panelCtrl = document.getElementById('tab-panel-control');
+      const panelCareer = document.getElementById('tab-panel-career');
+
+      if (tabName === 'control') {
+        btnCtrl.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer bg-[#183D35] text-white';
+        btnCareer.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer text-[#686E67] hover:text-[#183D35]';
+        panelCtrl.classList.remove('hidden');
+        panelCareer.classList.add('hidden');
+      } else {
+        btnCareer.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer bg-[#183D35] text-white';
+        btnCtrl.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer text-[#686E67] hover:text-[#183D35]';
+        panelCareer.classList.remove('hidden');
+        panelCtrl.classList.add('hidden');
+      }
+    }
+
+    // 현재 시설 초기화 (미션 완료 기록은 유지하면서 다시 체험)
+    function resetActiveFacility() {
+      const id = state.activeId;
+      if (!id) return;
+      state.sims[id] = createInitialSim(id);
+      buildFacilityControls(id);
+      syncActiveFX();
+      syncActiveUI();
+      showToast('시설 환경과 설비를 초기 문제 상황으로 되돌렸습니다.');
+    }
+
+    // 센서·설비 핫스팟 렌더링
+    function renderHotspots(facility) {
+      const layer = document.getElementById('facility-hotspots-layer');
+      layer.innerHTML = '';
+
+      facility.hotspots.forEach((spot, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.left = `${spot.x}%`;
+        btn.style.top = `${spot.y}%`;
+        btn.className = 'hotspot-pin pin-pulse pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#183D35] border-2 border-white text-white text-[11px] font-bold flex items-center justify-center cursor-pointer shadow-md ring-2 ring-black/25';
+        btn.textContent = idx + 1;
+        btn.setAttribute('aria-label', `${spot.title} 설명 보기`);
+        btn.addEventListener('click', () => openHotspotPopover(spot));
+        layer.appendChild(btn);
+      });
+    }
+
+    function openHotspotPopover(spot) {
+      document.getElementById('popover-tag').textContent = spot.tag;
+      document.getElementById('popover-title').textContent = spot.title;
+      document.getElementById('popover-desc').textContent = spot.desc;
+      document.getElementById('hotspot-popover').classList.remove('hidden');
+    }
+
+    function closeHotspotPopover() {
+      document.getElementById('hotspot-popover').classList.add('hidden');
+    }
+
+    // 기술 및 진로 탭 콘텐츠
+    function renderCareerTab(facility) {
+      const box = document.getElementById('career-content');
+      const techHtml = facility.coreTech
+        .map(
+          (t) => `
+          <li class="p-3 rounded-xl bg-[#FAFAF7] border border-[#E3E2DA] text-xs text-[#2B302D] leading-relaxed">
+            ${t}
+          </li>`
+        )
+        .join('');
+
+      const careerHtml = facility.careers
+        .map(
+          (c) => `
+          <div class="p-3.5 rounded-xl bg-white border border-[#E3E2DA] space-y-1">
+            <div class="text-sm font-bold text-[#183D35]">${c.title}</div>
+            <p class="text-xs text-[#686E67] leading-relaxed">${c.desc}</p>
+          </div>`
+        )
+        .join('');
+
+      box.innerHTML = `
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-[#246346] tracking-wide">적용된 핵심 기술</div>
+          <ul class="space-y-2">${techHtml}</ul>
+        </div>
+        <div class="space-y-2.5">
+          <div class="text-xs font-bold text-[#246346] tracking-wide">관련 미래 직업</div>
+          <div class="space-y-2">${careerHtml}</div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 시설별 절제된 시각 효과 오버레이(FX) 구축
+    // =========================================================================
+    function buildFacilityFXLayer(id) {
+      const fx = document.getElementById('facility-fx-layer');
+
+      if (id === '01') {
+        fx.innerHTML = `
+          <!-- 차광막 상단 슬라이드 -->
+          <div id="fx01-shade" class="absolute inset-x-0 top-0 bg-[#183D35]/42 transition-all duration-500" style="height:0%;"></div>
+          <!-- 천창 열기 상부 환기 광선 -->
+          <div id="fx01-sky" class="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-amber-100/35 to-transparent transition-opacity duration-500 opacity-0"></div>
+          <!-- 포그 안개 분사 베일 -->
+          <div id="fx01-fog" class="absolute inset-0 transition-opacity duration-500 opacity-0">
+            <div class="mist-veil absolute inset-x-0 top-10 h-44 bg-gradient-to-b from-sky-50/45 via-white/30 to-transparent blur-xl"></div>
+          </div>
+          <!-- 환기팬 공기 흐름선 -->
+          <svg id="fx01-fan" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" class="fx-svg-contrast w-full h-full opacity-0 transition-opacity duration-500">
+            <path class="stream-line" d="M 140 310 Q 340 280 540 305" fill="none" stroke="#E2F7EC" stroke-width="3.5" stroke-linecap="round" />
+            <path class="stream-line" d="M 1060 310 Q 860 280 660 305" fill="none" stroke="#E2F7EC" stroke-width="3.5" stroke-linecap="round" />
+            <path class="stream-line" d="M 180 410 Q 380 435 550 395" fill="none" stroke="#E2F7EC" stroke-width="3" stroke-linecap="round" />
+            <path class="stream-line" d="M 1020 410 Q 820 435 650 395" fill="none" stroke="#E2F7EC" stroke-width="3" stroke-linecap="round" />
+          </svg>
+        `;
+      } else if (id === '02') {
+        fx.innerHTML = `
+          <!-- 냉방 공조 은은한 쿨 틴트 -->
+          <div id="fx02-cool" class="absolute inset-0 bg-sky-200/15 transition-opacity duration-500 opacity-0"></div>
+          <!-- 양액 순환 흐름 표시선 (하부 배관 라인) -->
+          <svg id="fx02-pump" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" class="fx-svg-contrast w-full h-full opacity-0 transition-opacity duration-500">
+            <path class="stream-line" d="M 120 560 L 420 560 L 420 480 L 160 480" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" />
+            <path class="stream-line" d="M 1080 560 L 780 560 L 780 480 L 1040 480" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" />
+          </svg>
+        `;
+      } else if (id === '03') {
+        fx.innerHTML = `
+          <!-- 드론 스캔 라인 -->
+          <div id="fx03-sweep" class="hidden absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-transparent via-emerald-300/45 to-transparent drone-sweep"></div>
+          <!-- 드론 촬영 구역별 수분 지도 오버레이 (스캔 후 활성화) -->
+          <div id="fx03-map-grid" class="hidden absolute inset-x-[12%] bottom-[14%] top-[44%] grid grid-cols-2 grid-rows-2 gap-2.5 p-2.5 rounded-xl bg-[#0F2620]/55 backdrop-blur-[2px] border border-white/60 shadow-lg">
+            <div id="fx03-zone-A" class="rounded-lg border border-white/70 p-2.5 flex flex-col justify-between transition-colors duration-300"></div>
+            <div id="fx03-zone-B" class="rounded-lg border border-white/70 p-2.5 flex flex-col justify-between transition-colors duration-300"></div>
+            <div id="fx03-zone-C" class="rounded-lg border border-white/70 p-2.5 flex flex-col justify-between transition-colors duration-300"></div>
+            <div id="fx03-zone-D" class="rounded-lg border border-white/70 p-2.5 flex flex-col justify-between transition-colors duration-300"></div>
+          </div>
+          <!-- 자율주행 농기계 주행 경로 표시 -->
+          <div id="fx03-tractor-badge" class="hidden absolute top-14 right-4 px-3 py-1.5 rounded-lg bg-[#183D35]/95 text-white text-[11px] font-semibold border border-white/40 shadow-md">
+            자율주행 농기계 · RTK-GPS 경로 주행 가동 중
+          </div>
+        `;
+      } else if (id === '04') {
+        fx.innerHTML = `
+          <!-- 냉방 쿨링 오버레이 -->
+          <div id="fx04-cool" class="absolute inset-0 bg-sky-200/15 transition-opacity duration-500 opacity-0"></div>
+          <!-- 축사 환기 흐름선 -->
+          <svg id="fx04-fan" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" class="fx-svg-contrast w-full h-full opacity-0 transition-opacity duration-500">
+            <path class="stream-line" d="M 140 200 Q 380 170 600 200 T 1060 200" fill="none" stroke="#E0F2FE" stroke-width="3.5" stroke-linecap="round" />
+            <path class="stream-line" d="M 140 265 Q 380 235 600 265 T 1060 265" fill="none" stroke="#E0F2FE" stroke-width="3" stroke-linecap="round" />
+          </svg>
+          <!-- 자동 사료 공급 상태 표시 -->
+          <div id="fx04-feed-badge" class="hidden absolute top-14 right-4 px-3 py-1.5 rounded-lg bg-[#183D35]/95 text-white text-[11px] font-semibold border border-white/40 shadow-md">
+            자동 사료 공급기 · 사료 배급 진행 중
+          </div>
+        `;
+      } else if (id === '05') {
+        fx.innerHTML = `
+          <!-- 수조 탁도 틴트 -->
+          <div id="fx05-turbid" class="absolute inset-0 bg-[#5C5335]/0 transition-all duration-500"></div>
+          <!-- 산소 공급 기포 및 여과 순환선 -->
+          <svg viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" class="fx-svg-contrast w-full h-full">
+            <g id="fx05-bubbles" opacity="0" style="transition: opacity 0.45s ease;" fill="none" stroke="#E0F7FF" stroke-width="2.5">
+              <circle class="bubble-dot" cx="250" cy="480" r="6" style="animation-delay:0s" />
+              <circle class="bubble-dot" cx="290" cy="500" r="4" style="animation-delay:0.4s" />
+              <circle class="bubble-dot" cx="340" cy="470" r="7" style="animation-delay:0.8s" />
+              <circle class="bubble-dot" cx="840" cy="490" r="6" style="animation-delay:0.2s" />
+              <circle class="bubble-dot" cx="890" cy="475" r="5" style="animation-delay:0.6s" />
+              <circle class="bubble-dot" cx="940" cy="505" r="7" style="animation-delay:1.0s" />
+            </g>
+            <g id="fx05-filter" opacity="0" style="transition: opacity 0.45s ease;">
+              <ellipse class="stream-line" cx="285" cy="455" rx="165" ry="70" fill="none" stroke="#7DD3FC" stroke-width="3.5" />
+              <ellipse class="stream-line" cx="905" cy="455" rx="165" ry="70" fill="none" stroke="#7DD3FC" stroke-width="3.5" />
+            </g>
+          </svg>
+        `;
+      } else if (id === '06') {
+        fx.innerHTML = `
+          <!-- AI 광학 카메라 스캔 라인 -->
+          <div id="fx06-scan-zone" class="hidden absolute inset-x-[26%] top-[24%] bottom-[26%] border border-violet-300/75 rounded-xl bg-violet-500/12 overflow-hidden">
+            <div class="optical-scan absolute inset-x-0 top-0 h-1 bg-violet-300 shadow-[0_0_12px_rgba(196,181,253,0.9)]"></div>
+          </div>
+          <!-- 실시간 비전 판별 결과 HUD 카드 -->
+          <div id="fx06-inspect-hud" class="hidden absolute top-14 right-4 w-56 p-3 rounded-xl bg-[#183D35]/95 backdrop-blur-md text-white border border-white/35 shadow-lg space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] text-emerald-200 font-semibold">
+              <span>AI 비전 실시간 판별</span>
+              <span id="fx06-hud-grade" class="px-1.5 py-0.5 rounded bg-white/20 text-white font-bold">대기</span>
+            </div>
+            <div id="fx06-hud-spec" class="text-xs leading-relaxed text-white"></div>
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 시설별 설비 제어 패널 구축
+    // =========================================================================
+    function buildFacilityControls(id) {
+      const box = document.getElementById('controls-container');
+
+      if (id === '01') {
+        box.innerHTML = `
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold text-[#183D35]">배기 환기팬</div>
+              <div class="text-[11px] text-[#686E67]">내부 열기와 과습을 배출하고 CO₂ 순환</div>
+            </div>
+            <button type="button" id="c01-fan" onclick="toggle01('fanOn')" class="px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer shrink-0"></button>
+          </div>
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold text-[#183D35]">지붕 천창 개폐</div>
+              <div class="text-[11px] text-[#686E67]">상부 뜨거운 공기를 자연 환기로 배출</div>
+            </div>
+            <button type="button" id="c01-sky" onclick="toggle01('skylightOpen')" class="px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer shrink-0"></button>
+          </div>
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#183D35]">자동 차광막 단계</span>
+              <span id="c01-shade-val" class="text-xs font-bold text-[#246346]"></span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" id="c01-shade-0" onclick="setShade01(0)" class="py-2 rounded-lg text-xs font-bold border transition cursor-pointer">열림 (0%)</button>
+              <button type="button" id="c01-shade-50" onclick="setShade01(50)" class="py-2 rounded-lg text-xs font-bold border transition cursor-pointer">반차광 (50%)</button>
+              <button type="button" id="c01-shade-80" onclick="setShade01(80)" class="py-2 rounded-lg text-xs font-bold border transition cursor-pointer">강차광 (80%)</button>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold text-[#183D35]">고압 포그(안개) 분사</div>
+              <div class="text-[11px] text-[#686E67]">기화 냉각으로 온도를 낮추고 습도를 상승</div>
+            </div>
+            <button type="button" id="c01-fog" onclick="toggle01('fogOn')" class="px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer shrink-0"></button>
+          </div>
+        `;
+      } else if (id === '02') {
+        const s = state.sims['02'];
+        box.innerHTML = `
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#183D35]">LED 조명 밝기 조절</span>
+              <span id="c02-led-label" class="text-xs font-bold text-[#183D35] tabular-nums">${s.ledBrightness}%</span>
+            </div>
+            <input type="range" id="c02-led-slider" min="0" max="100" step="5" value="${s.ledBrightness}" oninput="setLed02(this.value)" class="w-full accent-[#183D35] cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-[#686E67]"><span>0% (소등)</span><span>적정 약 65~80%</span><span>100% (과광·발열)</span></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="c02-cool" onclick="toggle02('coolingOn')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
+            <button type="button" id="c02-pump" onclick="toggle02('pumpOn')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
+          </div>
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
+            <div class="text-xs font-bold text-[#183D35]">양액 농도(EC) · 산도(pH) 보정</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" onclick="adjust02('ec', 0.15)" class="py-2 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA] hover:bg-[#F2F1EA] text-xs font-bold text-[#183D35] cursor-pointer">EC 원액 투입 (+)</button>
+              <button type="button" onclick="adjust02('ec', -0.15)" class="py-2 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA] hover:bg-[#F2F1EA] text-xs font-bold text-[#686E67] cursor-pointer">희석수 보충 (-)</button>
+              <button type="button" onclick="adjust02('ph', -0.25)" class="py-2 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA] hover:bg-[#F2F1EA] text-xs font-bold text-[#183D35] cursor-pointer">산성 보정 (pH -)</button>
+              <button type="button" onclick="adjust02('ph', 0.25)" class="py-2 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA] hover:bg-[#F2F1EA] text-xs font-bold text-[#686E67] cursor-pointer">알칼리 보정 (pH +)</button>
+            </div>
+          </div>
+        `;
+      } else if (id === '03') {
+        box.innerHTML = `
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="c03-drone" onclick="runDroneScan03()" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
+            <button type="button" id="c03-tractor" onclick="toggleTractor03()" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
+          </div>
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#183D35]">구역별 선택 자동 관수</span>
+              <span class="text-[10px] text-[#686E67]">건조 구역에만 공급 권장</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="c03-zA" onclick="toggleZoneIrr03('A')" class="py-2.5 px-2.5 rounded-lg border text-xs font-bold transition cursor-pointer"></button>
+              <button type="button" id="c03-zB" onclick="toggleZoneIrr03('B')" class="py-2.5 px-2.5 rounded-lg border text-xs font-bold transition cursor-pointer"></button>
+              <button type="button" id="c03-zC" onclick="toggleZoneIrr03('C')" class="py-2.5 px-2.5 rounded-lg border text-xs font-bold transition cursor-pointer"></button>
+              <button type="button" id="c03-zD" onclick="toggleZoneIrr03('D')" class="py-2.5 px-2.5 rounded-lg border text-xs font-bold transition cursor-pointer"></button>
+            </div>
+          </div>
+        `;
+      } else if (id === '04') {
+        box.innerHTML = `
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
+            <div class="text-xs font-bold text-[#183D35]">축사 환기팬 단계</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" id="c04-fan-0" onclick="setFan04(0)" class="py-2 rounded-lg text-xs font-bold border transition cursor-pointer">정지</button>
+              <button type="button" id="c04-fan-1" onclick="setFan04(1)" class="py-2 rounded-lg text-xs font-bold border transition cursor-pointer">약풍</button>
+              <button type="button" id="c04-fan-2" onclick="setFan04(2)" class="py-2 rounded-lg text-xs font-bold border transition cursor-pointer">강풍</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="c04-cool" onclick="toggle04('coolingOn')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
+            <button type="button" id="c04-feed" onclick="toggle04('feederOn')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
+          </div>
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#183D35]">개체별 센서 모니터링 (추가 관찰 지정)</span>
+              <span class="text-[10px] text-[#686E67]">센서 이상 개체 클릭</span>
+            </div>
+            <div id="c04-cows-list" class="space-y-1.5"></div>
+            <p class="text-[10px] text-[#686E67] leading-snug">
+              참고: 센서 데이터만으로 질병을 확정 진단할 수 없으며, 활동량·섭취량 저하 개체는 추가 관찰 대상으로 지정해 확인합니다.
+            </p>
+          </div>
+        `;
+      } else if (id === '05') {
+        const s = state.sims['05'];
+        box.innerHTML = `
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="c05-oxy" onclick="toggle05('oxygenOn')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
+            <button type="button" id="c05-flt" onclick="toggle05('filterOn')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
+          </div>
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#183D35]">수온 조절기 설정 온도</span>
+              <span id="c05-temp-label" class="text-xs font-bold text-[#183D35] tabular-nums">${s.targetTemp}°C</span>
+            </div>
+            <input type="range" min="16" max="26" step="1" value="${s.targetTemp}" oninput="setTemp05(this.value)" class="w-full accent-[#183D35] cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-[#686E67]"><span>16°C</span><span>적정 18~21°C</span><span>26°C</span></div>
+          </div>
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#183D35]">자동 급이기 공급량</span>
+              <span class="text-[10px] text-[#686E67]">과다 급이 시 수질 악화</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" id="c05-feed-off" onclick="setFeed05('off')" class="py-2 rounded-lg text-xs font-bold border transition cursor-pointer">중단</button>
+              <button type="button" id="c05-feed-normal" onclick="setFeed05('normal')" class="py-2 rounded-lg text-xs font-bold border transition cursor-pointer">적정 급이</button>
+              <button type="button" id="c05-feed-over" onclick="setFeed05('over')" class="py-2 rounded-lg text-xs font-bold border transition cursor-pointer">과다 급이</button>
+            </div>
+          </div>
+        `;
+      } else if (id === '06') {
+        const s = state.sims['06'];
+        box.innerHTML = `
+          <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2.5">
+            <div class="text-xs font-bold text-[#183D35]">품질 분류 규칙 설정 (특품 기준)</div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-[#686E67]">최소 크기 기준</span>
+                <span id="c06-size-lbl" class="font-bold text-[#183D35]">${s.minSize} mm 이상</span>
+              </div>
+              <input type="range" min="65" max="85" step="5" value="${s.minSize}" oninput="setRule06('minSize', this.value)" class="w-full accent-[#183D35] cursor-pointer" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-[#686E67]">최소 착색률(색상) 기준</span>
+                <span id="c06-color-lbl" class="font-bold text-[#183D35]">${s.minColor}% 이상</span>
+              </div>
+              <input type="range" min="65" max="90" step="5" value="${s.minColor}" oninput="setRule06('minColor', this.value)" class="w-full accent-[#183D35] cursor-pointer" />
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-xs font-semibold text-[#183D35]">외관 결함 시 가공용 자동 분리</span>
+              <button type="button" id="c06-defect" onclick="toggle06('rejectDefect')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"></button>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" id="c06-conv" onclick="toggle06('conveyorOn')" class="py-2.5 px-2 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
+            <button type="button" id="c06-cam" onclick="toggle06('cameraOn')" class="py-2.5 px-2 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
+            <button type="button" id="c06-sort" onclick="toggle06('sorterOn')" class="py-2.5 px-2 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="p-2 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA]">
+              <div class="text-[10px] text-[#686E67]">특품 분류</div>
+              <div id="c06-ga" class="text-base font-bold text-[#246346] tabular-nums">0</div>
+            </div>
+            <div class="p-2 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA]">
+              <div class="text-[10px] text-[#686E67]">상품 분류</div>
+              <div id="c06-gb" class="text-base font-bold text-[#183D35] tabular-nums">0</div>
+            </div>
+            <div class="p-2 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA]">
+              <div class="text-[10px] text-[#686E67]">가공용 분리</div>
+              <div id="c06-gc" class="text-base font-bold text-[#B86B1A] tabular-nums">0</div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // 개별 시설 조작 핸들러
+    function toggle01(key) { state.sims['01'][key] = !state.sims['01'][key]; syncActiveFX(); syncActiveUI(); }
+    function setShade01(lv) { state.sims['01'].shadeLevel = lv; syncActiveFX(); syncActiveUI(); }
+
+    function setLed02(val) { state.sims['02'].ledBrightness = Number(val); syncActiveFX(); syncActiveUI(); }
+    function toggle02(key) { state.sims['02'][key] = !state.sims['02'][key]; syncActiveFX(); syncActiveUI(); }
+    function adjust02(key, delta) {
+      const s = state.sims['02'];
+      if (key === 'ec') s.ec = Math.max(0.4, Math.min(2.6, Number((s.ec + delta).toFixed(2))));
+      if (key === 'ph') s.ph = Math.max(4.8, Math.min(8.0, Number((s.ph + delta).toFixed(2))));
+      syncActiveUI();
+    }
+
+    function runDroneScan03() {
+      const s = state.sims['03'];
+      s.droneActive = true;
+      s.droneScanned = true;
+      syncActiveFX();
+      syncActiveUI();
+      showToast('드론 스캔 완료: B구역과 D구역의 토양 수분이 건조 상태입니다.');
+      setTimeout(() => {
+        s.droneActive = false;
+        syncActiveFX();
+      }, 3400);
+    }
+    function toggleTractor03() { state.sims['03'].tractorOn = !state.sims['03'].tractorOn; syncActiveFX(); syncActiveUI(); }
+    function toggleZoneIrr03(z) {
+      state.sims['03'].zones[z].irrigating = !state.sims['03'].zones[z].irrigating;
+      syncActiveFX();
+      syncActiveUI();
+    }
+
+    function setFan04(lv) { state.sims['04'].fanLevel = lv; syncActiveFX(); syncActiveUI(); }
+    function toggle04(key) { state.sims['04'][key] = !state.sims['04'][key]; syncActiveFX(); syncActiveUI(); }
+    function toggleCowWatch04(code) {
+      const cow = state.sims['04'].cows.find((c) => c.code === code);
+      if (!cow) return;
+      cow.flagged = !cow.flagged;
+      if (cow.flagged && cow.needsWatch) {
+        showToast(`${code} 젖소를 추가 관찰 대상으로 지정했습니다.`);
+      } else if (cow.flagged && !cow.needsWatch) {
+        showToast(`${code} 젖소는 현재 활동량과 섭취량이 정상 범위입니다.`);
+      }
+      syncActiveUI();
+    }
+
+    function toggle05(key) { state.sims['05'][key] = !state.sims['05'][key]; syncActiveFX(); syncActiveUI(); }
+    function setTemp05(val) { state.sims['05'].targetTemp = Number(val); syncActiveUI(); }
+    function setFeed05(mode) { state.sims['05'].feedMode = mode; syncActiveUI(); }
+
+    function setRule06(key, val) { state.sims['06'][key] = Number(val); syncActiveUI(); }
+    function toggle06(key) { state.sims['06'][key] = !state.sims['06'][key]; syncActiveFX(); syncActiveUI(); }
+
+    // =========================================================================
+    // 실시간 시뮬레이션 엔진 (500ms 주기 — 점진적 변화 및 인과관계 반영)
+    // =========================================================================
+    const HOLD_TARGET_SEC = 5.0;
+    const SORT_TARGET_COUNT = 6;
+
+    function startSimulationLoop() {
+      if (simTimer) clearInterval(simTimer);
+      simTimer = setInterval(() => {
+        const id = state.activeId;
+        if (!id || !state.domReady) return;
+
+        if (id === '01') {
+          const s = state.sims['01'];
+          const targetSolar = s.shadeLevel === 0 ? 890 : s.shadeLevel === 50 ? 540 : 290;
+          s.solar += (targetSolar - s.solar) * 0.22;
+
+          let tempDelta = s.shadeLevel === 0 ? 0.22 : s.shadeLevel === 50 ? 0.08 : -0.02;
+          if (s.fanOn) tempDelta -= 0.26;
+          if (s.skylightOpen) tempDelta -= 0.16;
+          if (s.fogOn) tempDelta -= 0.18;
+          s.temp = clamp(s.temp + tempDelta, 18.0, 38.0);
+
+          let humDelta = s.fogOn ? 2.1 : -0.55;
+          if (s.fanOn) humDelta -= 0.55;
+          if (s.skylightOpen) humDelta -= 0.35;
+          s.humidity = clamp(s.humidity + humDelta, 28.0, 92.0);
+
+          const targetCo2 = s.fanOn || s.skylightOpen ? 720 : 510;
+          s.co2 += (targetCo2 - s.co2) * 0.15;
+
+          const ok = inRange(s.temp, 22, 26) && inRange(s.humidity, 60, 75) && inRange(s.solar, 450, 650);
+          s.holdSec = ok ? Math.min(HOLD_TARGET_SEC, s.holdSec + 0.5) : 0;
+          if (s.holdSec >= HOLD_TARGET_SEC) completeMission('01');
+        }
+
+        if (id === '02') {
+          const s = state.sims['02'];
+          const targetPpfd = Math.round(s.ledBrightness * 3.0);
+          s.ppfd += (targetPpfd - s.ppfd) * 0.25;
+
+          let tempDelta = 0.05 + (s.ledBrightness / 100) * 0.22;
+          if (s.coolingOn) tempDelta -= 0.38;
+          s.temp = clamp(s.temp + tempDelta, 15.0, 31.0);
+
+          const ok =
+            inRange(s.ppfd, 180, 240) &&
+            inRange(s.temp, 18, 22) &&
+            inRange(s.ec, 1.2, 1.6) &&
+            inRange(s.ph, 5.8, 6.4) &&
+            s.pumpOn;
+          s.holdSec = ok ? Math.min(HOLD_TARGET_SEC, s.holdSec + 0.5) : 0;
+          if (s.holdSec >= HOLD_TARGET_SEC) completeMission('02');
+        }
+
+        if (id === '03') {
+          const s = state.sims['03'];
+          ['A', 'B', 'C', 'D'].forEach((k) => {
+            const z = s.zones[k];
+            if (z.irrigating) {
+              if (z.moisture > 50) s.wastedWater += 1;
+              z.moisture = clamp(z.moisture + 2.2, 12.0, 78.0);
+            } else {
+              z.moisture = clamp(z.moisture - 0.18, 12.0, 78.0);
+            }
+          });
+
+          const allOk = ['A', 'B', 'C', 'D'].every((k) => inRange(s.zones[k].moisture, 35, 50));
+          s.holdSec = s.droneScanned && allOk ? Math.min(HOLD_TARGET_SEC, s.holdSec + 0.5) : 0;
+          if (s.holdSec >= HOLD_TARGET_SEC) completeMission('03');
+        }
+
+        if (id === '04') {
+          const s = state.sims['04'];
+          let tDelta = 0.18;
+          if (s.fanLevel === 1) tDelta -= 0.18;
+          if (s.fanLevel === 2) tDelta -= 0.34;
+          if (s.coolingOn) tDelta -= 0.28;
+          s.temp = clamp(s.temp + tDelta, 12.0, 34.0);
+
+          let hDelta = 0.25;
+          if (s.fanLevel === 1) hDelta -= 0.45;
+          if (s.fanLevel === 2) hDelta -= 0.9;
+          if (s.coolingOn) hDelta -= 0.3;
+          s.humidity = clamp(s.humidity + hDelta, 40.0, 88.0);
+
+          let aDelta = 0.32;
+          if (s.fanLevel === 1) aDelta -= 0.55;
+          if (s.fanLevel === 2) aDelta -= 1.25;
+          s.ammonia = clamp(s.ammonia + aDelta, 3.0, 26.0);
+
+          const envOk = inRange(s.temp, 14, 22) && inRange(s.humidity, 50, 70) && s.ammonia <= 10.0;
+          const watchOk = s.cows.every((c) => c.flagged === c.needsWatch);
+          s.holdSec = envOk && watchOk ? Math.min(HOLD_TARGET_SEC, s.holdSec + 0.5) : 0;
+          if (s.holdSec >= HOLD_TARGET_SEC) completeMission('04');
+        }
+
+        if (id === '05') {
+          const s = state.sims['05'];
+          s.waterTemp += (s.targetTemp - s.waterTemp) * 0.16;
+
+          let doDelta = -0.18;
+          if (s.oxygenOn) doDelta += 0.46;
+          if (s.feedMode === 'over') doDelta -= 0.16;
+          if (s.waterTemp > 22) doDelta -= 0.08;
+          s.doLevel = clamp(s.doLevel + doDelta, 2.5, 10.5);
+
+          let turbDelta = s.feedMode === 'over' ? 0.38 : s.feedMode === 'normal' ? 0.08 : -0.02;
+          if (s.filterOn) turbDelta -= 0.52;
+          s.turbidity = clamp(s.turbidity + turbDelta, 1.8, 14.0);
+
+          const ok =
+            inRange(s.waterTemp, 18, 21) &&
+            inRange(s.doLevel, 6.5, 9.0) &&
+            inRange(s.ph, 7.0, 7.8) &&
+            s.turbidity <= 5.0 &&
+            s.feedMode !== 'over';
+          s.holdSec = ok ? Math.min(HOLD_TARGET_SEC, s.holdSec + 0.5) : 0;
+          if (s.holdSec >= HOLD_TARGET_SEC) completeMission('05');
+        }
+
+        if (id === '06') {
+          const s = state.sims['06'];
+          if (s.conveyorOn && s.cameraOn && s.sorterOn) {
+            const item = APPLE_SAMPLES[state.sampleIdx % APPLE_SAMPLES.length];
+            state.sampleIdx += 1;
+
+            let assigned = '상품';
+            if (item.defect && s.rejectDefect) {
+              assigned = '가공용';
+              s.gradeC += 1;
+            } else if (item.size >= s.minSize && item.color >= s.minColor && (!item.defect || !s.rejectDefect)) {
+              assigned = '특품';
+              s.gradeA += 1;
+            } else {
+              assigned = '상품';
+              s.gradeB += 1;
+            }
+
+            // 교육용 표준 선별 규칙(결함 분리 + 특품 크기 75~80, 착색 80~85) 준수 시 정확 판별 인정
+            const ruleValid = s.rejectDefect && inRange(s.minSize, 75, 80) && inRange(s.minColor, 80, 85);
+            s.totalProcessed += 1;
+            if (ruleValid) s.accurateCount += 1;
+            s.currentItem = { ...item, assigned };
+
+            if (s.accurateCount >= SORT_TARGET_COUNT) completeMission('06');
+          }
+        }
+
+        syncActiveFX();
+        syncActiveUI();
+      }, 500);
+    }
+
+    // =========================================================================
+    // 현재 상태 기반 다음 행동 한 줄 안내 생성
+    // =========================================================================
+    function getNextActionHint(id) {
+      if (id === '01') {
+        const s = state.sims['01'];
+        if (s.solar > 650) return '일사량이 높아요. 차광막을 50%로 조절하세요.';
+        if (s.solar < 450) return '빛이 부족해요. 차광막을 50%로 낮추세요.';
+        if (s.temp > 26) return '온도가 높아요. 환기팬이나 천창을 켜세요.';
+        if (s.temp < 22) return '온도가 낮아요. 환기팬이나 천창을 닫으세요.';
+        if (s.humidity < 60) return '습도가 낮아요. 포그 분사를 켜세요.';
+        if (s.humidity > 75) return '습도가 높아요. 포그를 끄고 환기하세요.';
+        return '적정 범위입니다. 상태를 유지하세요.';
+      }
+      if (id === '02') {
+        const s = state.sims['02'];
+        if (s.ppfd < 180) return '광량이 부족해요. LED 밝기를 65~80%로 높이세요.';
+        if (s.ppfd > 240) return '광량이 너무 강해요. LED 밝기를 낮추세요.';
+        if (s.temp > 22) return '실내 온도가 높아요. 냉방 장치를 켜세요.';
+        if (s.ec < 1.2) return '양액 농도(EC)가 낮아요. EC 원액을 투입하세요.';
+        if (s.ec > 1.6) return '양액 농도(EC)가 높아요. 희석수를 보충하세요.';
+        if (s.ph > 6.4) return '양액 pH가 높아요. 산성 보정(pH -)을 누르세요.';
+        if (s.ph < 5.8) return '양액 pH가 낮아요. 알칼리 보정(pH +)을 누르세요.';
+        if (!s.pumpOn) return '양액 순환 펌프를 켜서 공급을 시작하세요.';
+        return '적정 범위입니다. 상태를 유지하세요.';
+      }
+      if (id === '03') {
+        const s = state.sims['03'];
+        if (!s.droneScanned) return '먼저 드론 구역 스캔으로 건조 구역을 확인하세요.';
+        const dry = ['A', 'B', 'C', 'D'].filter((k) => s.zones[k].moisture < 35);
+        const wet = ['A', 'B', 'C', 'D'].filter((k) => s.zones[k].moisture > 50);
+        if (wet.length > 0) return `${wet.join('·')}구역이 과습해요. 해당 구역 관수를 끄세요.`;
+        if (dry.length > 0) return `${dry.join('·')}구역이 건조해요. 해당 구역만 관수를 켜세요.`;
+        return '모든 구역이 적정 수분입니다. 상태를 유지하세요.';
+      }
+      if (id === '04') {
+        const s = state.sims['04'];
+        if (s.ammonia > 10) return '암모니아 농도가 높아요. 환기팬을 강풍으로 켜세요.';
+        if (s.temp > 22) return '축사 온도가 높아요. 냉방 장치와 환기팬을 가동하세요.';
+        if (s.humidity > 70) return '습도가 높아요. 환기팬을 유지해 습기를 빼세요.';
+        const watchOk = s.cows.every((c) => c.flagged === c.needsWatch);
+        if (!watchOk) return '활동량과 섭취량이 낮은 103호 개체를 추가 관찰로 지정하세요.';
+        return '축사 환경과 관찰 지정이 완료됐어요. 상태를 유지하세요.';
+      }
+      if (id === '05') {
+        const s = state.sims['05'];
+        if (s.feedMode === 'over') return '먹이가 과다해요. 급이량을 적정 급이 또는 중단으로 바꾸세요.';
+        if (s.doLevel < 6.5) return '용존산소(DO)가 부족해요. 산소 공급기를 켜세요.';
+        if (s.turbidity > 5.0) return '물이 탁해요. 여과 장치를 켜서 수질을 정화하세요.';
+        if (s.waterTemp > 21) return '수온이 높아요. 수온 조절기를 18~21°C로 낮추세요.';
+        if (s.waterTemp < 18) return '수온이 낮아요. 수온 조절기를 18~21°C로 높이세요.';
+        return '수질이 안정적입니다. 상태를 유지하세요.';
+      }
+      if (id === '06') {
+        const s = state.sims['06'];
+        if (!s.rejectDefect) return '외관 결함 자동 분리를 켜세요.';
+        if (!inRange(s.minSize, 75, 80)) return '특품 최소 크기를 75~80mm로 맞추세요.';
+        if (!inRange(s.minColor, 80, 85)) return '특품 최소 착색률을 80~85%로 맞추세요.';
+        if (!s.conveyorOn || !s.cameraOn || !s.sorterOn) return '컨베이어·AI 카메라·자동 분류를 모두 켜세요.';
+        return '자동 선별이 진행 중입니다.';
+      }
+      return '';
+    }
+
+    // =========================================================================
+    // 실시간 데이터 카드 & 설비 버튼 UI 동기화
+    // =========================================================================
+    function syncActiveUI() {
+      const id = state.activeId;
+      if (!id || !state.domReady) return;
+
+      const metricsGrid = document.getElementById('metrics-grid');
+      const overallBadge = document.getElementById('env-overall-badge');
+      const missionText = document.getElementById('mission-status-text');
+      const missionBar = document.getElementById('mission-progress-bar');
+      const actionHint = document.getElementById('mission-action-hint');
+
+      const btnOn = 'bg-[#183D35] text-white border-[#183D35]';
+      const btnOff = 'bg-[#FAFAF7] text-[#183D35] border-[#E3E2DA] hover:bg-[#F2F1EA]';
+
+      let metrics = [];
+      let allNormal = false;
+      let progressPct = 0;
+
+      if (id === '01') {
+        const s = state.sims['01'];
+        metrics = [
+          makeMetric('온도', `${s.temp.toFixed(1)}°C`, '22~26°C', rangeStatus(s.temp, 22, 26, 19, 29)),
+          makeMetric('상대습도', `${s.humidity.toFixed(0)}%`, '60~75%', rangeStatus(s.humidity, 60, 75, 48, 82)),
+          makeMetric('일사량', `${Math.round(s.solar)} W/m²`, '450~650', rangeStatus(s.solar, 450, 650, 320, 760)),
+          makeMetric('CO₂ 농도', `${Math.round(s.co2)} ppm`, '600~900', rangeStatus(s.co2, 600, 900, 480, 1100))
+        ];
+        allNormal = inRange(s.temp, 22, 26) && inRange(s.humidity, 60, 75) && inRange(s.solar, 450, 650);
+        progressPct = (s.holdSec / HOLD_TARGET_SEC) * 100;
+
+        setToggleBtn('c01-fan', s.fanOn, '가동 중', '켜기');
+        setToggleBtn('c01-sky', s.skylightOpen, '열림', '열기');
+        setToggleBtn('c01-fog', s.fogOn, '분사 중', '켜기');
+        document.getElementById('c01-shade-val').textContent = `${s.shadeLevel}%`;
+        [0, 50, 80].forEach((lv) => {
+          const b = document.getElementById(`c01-shade-${lv}`);
+          if (b) b.className = `py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${s.shadeLevel === lv ? btnOn : btnOff}`;
+        });
+      } else if (id === '02') {
+        const s = state.sims['02'];
+        metrics = [
+          makeMetric('광량 (PPFD)', `${Math.round(s.ppfd)}`, '180~240', rangeStatus(s.ppfd, 180, 240, 120, 275)),
+          makeMetric('실내 온도', `${s.temp.toFixed(1)}°C`, '18~22°C', rangeStatus(s.temp, 18, 22, 16, 25)),
+          makeMetric('양액 EC', `${s.ec.toFixed(2)} dS/m`, '1.2~1.6', rangeStatus(s.ec, 1.2, 1.6, 0.9, 1.9)),
+          makeMetric('양액 pH', `${s.ph.toFixed(2)}`, '5.8~6.4', rangeStatus(s.ph, 5.8, 6.4, 5.3, 6.9))
+        ];
+        allNormal = inRange(s.ppfd, 180, 240) && inRange(s.temp, 18, 22) && inRange(s.ec, 1.2, 1.6) && inRange(s.ph, 5.8, 6.4) && s.pumpOn;
+        progressPct = (s.holdSec / HOLD_TARGET_SEC) * 100;
+
+        document.getElementById('c02-led-label').textContent = `${s.ledBrightness}%`;
+        setToggleBtn('c02-cool', s.coolingOn, '냉방 가동 중', '냉방 장치 켜기');
+        setToggleBtn('c02-pump', s.pumpOn, '순환 펌프 ON', '양액 펌프 켜기');
+      } else if (id === '03') {
+        const s = state.sims['03'];
+        metrics = ['A', 'B', 'C', 'D'].map((k) => {
+          const z = s.zones[k];
+          return makeMetric(z.name, `${z.moisture.toFixed(0)}%`, '적정 35~50%', rangeStatus(z.moisture, 35, 50, 26, 58));
+        });
+        allNormal = s.droneScanned && ['A', 'B', 'C', 'D'].every((k) => inRange(s.zones[k].moisture, 35, 50));
+        progressPct = (s.holdSec / HOLD_TARGET_SEC) * 100;
+
+        const dBtn = document.getElementById('c03-drone');
+        if (dBtn) {
+          dBtn.textContent = s.droneScanned ? '드론 지도 활성 (재스캔)' : '드론 구역 스캔 실행';
+          dBtn.className = `py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${s.droneScanned ? btnOn : btnOff}`;
+        }
+        setToggleBtn('c03-tractor', s.tractorOn, '자율 농기계 주행 중', '자율 농기계 가동');
+        ['A', 'B', 'C', 'D'].forEach((k) => {
+          const z = s.zones[k];
+          const b = document.getElementById(`c03-z${k}`);
+          if (b) {
+            b.textContent = `${k}구역 관수 ${z.irrigating ? 'ON' : 'OFF'}`;
+            b.className = `py-2.5 px-2.5 rounded-lg border text-xs font-bold transition cursor-pointer ${z.irrigating ? btnOn : btnOff}`;
+          }
+        });
+      } else if (id === '04') {
+        const s = state.sims['04'];
+        const flaggedCorrect = s.cows.every((c) => c.flagged === c.needsWatch);
+        metrics = [
+          makeMetric('축사 온도', `${s.temp.toFixed(1)}°C`, '14~22°C', rangeStatus(s.temp, 14, 22, 10, 25)),
+          makeMetric('상대습도', `${s.humidity.toFixed(0)}%`, '50~70%', rangeStatus(s.humidity, 50, 70, 42, 78)),
+          makeMetric('암모니아', `${s.ammonia.toFixed(1)} ppm`, '10 ppm 이하', s.ammonia <= 10 ? 'normal' : s.ammonia <= 15 ? 'warn' : 'danger'),
+          makeMetric('관찰 개체 판별', flaggedCorrect ? '지정 완료' : '확인 필요', '이상 개체 1두', flaggedCorrect ? 'normal' : 'warn')
+        ];
+        allNormal = inRange(s.temp, 14, 22) && inRange(s.humidity, 50, 70) && s.ammonia <= 10.0 && flaggedCorrect;
+        progressPct = (s.holdSec / HOLD_TARGET_SEC) * 100;
+
+        [0, 1, 2].forEach((lv) => {
+          const b = document.getElementById(`c04-fan-${lv}`);
+          if (b) b.className = `py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${s.fanLevel === lv ? btnOn : btnOff}`;
+        });
+        setToggleBtn('c04-cool', s.coolingOn, '냉방 장치 ON', '냉방 장치 켜기');
+        setToggleBtn('c04-feed', s.feederOn, '자동 사료 공급 중', '자동 사료 공급기');
+
+        const list = document.getElementById('c04-cows-list');
+        if (list) {
+          list.innerHTML = s.cows
+            .map(
+              (c) => `
+              <button type="button" onclick="toggleCowWatch04('${c.code}')" class="w-full px-3 py-2 rounded-lg border text-left flex items-center justify-between text-xs transition cursor-pointer ${
+                c.flagged ? 'bg-[#FDF5E8] border-[#B86B1A] text-[#183D35]' : 'bg-[#FAFAF7] border-[#E3E2DA] text-[#2B302D] hover:bg-[#F2F1EA]'
+              }">
+                <span class="font-bold">${c.code}</span>
+                <span class="text-[11px] ${c.needsWatch ? 'text-[#B86B1A] font-semibold' : 'text-[#686E67]'}">활동 ${c.activity}% · 섭취 ${c.intake}%</span>
+                <span class="text-[11px] font-bold ${c.flagged ? 'text-[#B86B1A]' : 'text-[#686E67]'}">${c.flagged ? '관찰 지정됨' : '지정'}</span>
+              </button>`
+            )
+            .join('');
+        }
+      } else if (id === '05') {
+        const s = state.sims['05'];
+        metrics = [
+          makeMetric('수온', `${s.waterTemp.toFixed(1)}°C`, '18~21°C', rangeStatus(s.waterTemp, 18, 21, 16, 23)),
+          makeMetric('용존산소(DO)', `${s.doLevel.toFixed(1)} mg/L`, '6.5~9.0', rangeStatus(s.doLevel, 6.5, 9.0, 5.2, 10.2)),
+          makeMetric('수조 pH', `${s.ph.toFixed(1)}`, '7.0~7.8', rangeStatus(s.ph, 7.0, 7.8, 6.5, 8.2)),
+          makeMetric('탁도', `${s.turbidity.toFixed(1)} NTU`, '5.0 이하', s.turbidity <= 5.0 ? 'normal' : s.turbidity <= 7.5 ? 'warn' : 'danger')
+        ];
+        allNormal = inRange(s.waterTemp, 18, 21) && inRange(s.doLevel, 6.5, 9.0) && s.turbidity <= 5.0 && s.feedMode !== 'over';
+        progressPct = (s.holdSec / HOLD_TARGET_SEC) * 100;
+
+        setToggleBtn('c05-oxy', s.oxygenOn, '산소 공급 ON', '산소 공급기 켜기');
+        setToggleBtn('c05-flt', s.filterOn, '여과 장치 ON', '여과 장치 켜기');
+        document.getElementById('c05-temp-label').textContent = `${s.targetTemp}°C`;
+        ['off', 'normal', 'over'].forEach((m) => {
+          const b = document.getElementById(`c05-feed-${m}`);
+          if (b) b.className = `py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${s.feedMode === m ? btnOn : btnOff}`;
+        });
+      } else if (id === '06') {
+        const s = state.sims['06'];
+        const ruleOk = s.rejectDefect && inRange(s.minSize, 75, 80) && inRange(s.minColor, 80, 85);
+        metrics = [
+          makeMetric('정확히 분류', `${Math.min(s.accurateCount, SORT_TARGET_COUNT)} / ${SORT_TARGET_COUNT}`, `목표 ${SORT_TARGET_COUNT}개`, s.accurateCount >= SORT_TARGET_COUNT ? 'normal' : 'warn'),
+          makeMetric('분류 기준', ruleOk ? '적정' : '보정 필요', '결함 분리 필수', ruleOk ? 'normal' : 'danger'),
+          makeMetric('크기 · 무게', s.currentItem ? `${s.currentItem.size}mm / ${s.currentItem.weight}g` : '대기 중', '실시간 계측', 'normal'),
+          makeMetric('착색 · 외관', s.currentItem ? `${s.currentItem.color}% · ${s.currentItem.defect ? '결함' : '양호'}` : '대기 중', 'AI 비전', s.currentItem?.defect ? 'warn' : 'normal')
+        ];
+        allNormal = s.accurateCount >= SORT_TARGET_COUNT;
+        progressPct = Math.min(100, (s.accurateCount / SORT_TARGET_COUNT) * 100);
+
+        document.getElementById('c06-size-lbl').textContent = `${s.minSize} mm 이상`;
+        document.getElementById('c06-color-lbl').textContent = `${s.minColor}% 이상`;
+        setToggleBtn('c06-defect', s.rejectDefect, '분리 ON', '꺼짐');
+        setToggleBtn('c06-conv', s.conveyorOn, '컨베이어 ON', '컨베이어 켜기');
+        setToggleBtn('c06-cam', s.cameraOn, 'AI 카메라 ON', 'AI 카메라 켜기');
+        setToggleBtn('c06-sort', s.sorterOn, '자동 분류 ON', '자동 분류 켜기');
+        document.getElementById('c06-ga').textContent = s.gradeA;
+        document.getElementById('c06-gb').textContent = s.gradeB;
+        document.getElementById('c06-gc').textContent = s.gradeC;
+      }
+
+      // 계측 카드 렌더링: 각 수치 바로 옆에 정상·주의·위험 표시, 범위를 벗어난 값만 색상 강조
+      metricsGrid.innerHTML = metrics
+        .map((m) => {
+          const isNormal = m.status === 'normal';
+          const isWarn = m.status === 'warn';
+          const cardClass = isNormal
+            ? 'bg-[#FAFAF7] border-[#E3E2DA]'
+            : isWarn
+            ? 'bg-[#FDF5E8] border-[#B86B1A]/50'
+            : 'bg-[#FDEEEC] border-[#B9382C]/60';
+          const valueClass = isNormal
+            ? 'text-[#183D35]'
+            : isWarn
+            ? 'text-[#B86B1A]'
+            : 'text-[#B9382C]';
+          const badgeClass = isNormal
+            ? 'bg-white border border-[#E3E2DA] text-[#686E67]'
+            : isWarn
+            ? 'bg-[#B86B1A] text-white'
+            : 'bg-[#B9382C] text-white';
+          const stLabel = isNormal ? '정상' : isWarn ? '주의' : '위험';
+          return `
+            <div class="p-2.5 rounded-xl border space-y-1 transition-colors ${cardClass}">
+              <div class="text-[11px] font-medium text-[#686E67] truncate">${m.label}</div>
+              <div class="flex items-center flex-wrap gap-1.5">
+                <span class="text-base font-bold tabular-nums leading-tight ${valueClass}">${m.value}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded leading-none ${badgeClass}">${stLabel}</span>
+              </div>
+              <div class="text-[10px] text-[#686E67]">목표: ${m.target}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      // 현재 환경 종합 상태 표시 (미션 완료 기록과 구분)
+      overallBadge.textContent = allNormal ? '현재 환경 정상' : '환경 조절 필요';
+      overallBadge.className = `text-[11px] font-bold px-2 py-0.5 rounded ${
+        allNormal ? 'bg-[#EBF4EE] text-[#246346]' : 'bg-[#FDF5E8] text-[#B86B1A]'
+      }`;
+
+      // 미션 남은 작업량 / 완료 상태 표시
+      const isDone = state.completed.has(id);
+      if (isDone) {
+        missionText.textContent = '✓ 미션 완료';
+        missionText.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#EBF4EE] text-[#246346] tabular-nums';
+        missionBar.style.width = '100%';
+      } else if (id === '06') {
+        const cur = Math.min(state.sims['06'].accurateCount, SORT_TARGET_COUNT);
+        missionText.textContent = `정확히 분류 ${cur} / ${SORT_TARGET_COUNT}`;
+        missionText.className = `text-xs font-bold px-2.5 py-0.5 rounded-full tabular-nums ${
+          cur > 0 ? 'bg-[#EBF4EE] text-[#246346]' : 'bg-white border border-[#E3E2DA] text-[#183D35]'
+        }`;
+        missionBar.style.width = `${Math.round(progressPct)}%`;
+      } else {
+        const held = Math.floor(state.sims[id].holdSec);
+        missionText.textContent = `목표 유지 ${held} / ${HOLD_TARGET_SEC}초`;
+        missionText.className = `text-xs font-bold px-2.5 py-0.5 rounded-full tabular-nums ${
+          allNormal ? 'bg-[#EBF4EE] text-[#246346]' : 'bg-white border border-[#E3E2DA] text-[#183D35]'
+        }`;
+        missionBar.style.width = `${Math.round(progressPct)}%`;
+      }
+
+      // 다음 행동 한 줄 안내
+      if (actionHint) {
+        actionHint.textContent = isDone && allNormal ? '미션을 완료했습니다. 설비를 자유롭게 조작해 볼 수 있어요.' : getNextActionHint(id);
+        actionHint.className = `text-xs font-semibold pt-0.5 ${allNormal ? 'text-[#246346]' : 'text-[#B86B1A]'}`;
+      }
+    }
+
+    // =========================================================================
+    // 시설별 작동 시각 효과 오버레이(FX) 동기화
+    // =========================================================================
+    function syncActiveFX() {
+      const id = state.activeId;
+      if (!id || !state.domReady) return;
+      const photo = document.getElementById('facility-photo-img');
+
+      if (id === '01') {
+        const s = state.sims['01'];
+        const shade = document.getElementById('fx01-shade');
+        const sky = document.getElementById('fx01-sky');
+        const fog = document.getElementById('fx01-fog');
+        const fan = document.getElementById('fx01-fan');
+        if (shade) shade.style.height = `${s.shadeLevel * 0.5}%`;
+        if (sky) sky.style.opacity = s.skylightOpen ? '1' : '0';
+        if (fog) fog.style.opacity = s.fogOn ? '1' : '0';
+        if (fan) fan.style.opacity = s.fanOn ? '1' : '0';
+        if (photo) photo.style.filter = `brightness(${(1 - s.shadeLevel * 0.0025).toFixed(2)})`;
+      } else if (id === '02') {
+        const s = state.sims['02'];
+        const cool = document.getElementById('fx02-cool');
+        const pump = document.getElementById('fx02-pump');
+        if (cool) cool.style.opacity = s.coolingOn ? '1' : '0';
+        if (pump) pump.style.opacity = s.pumpOn ? '1' : '0';
+        if (photo) photo.style.filter = `brightness(${(0.45 + (s.ledBrightness / 100) * 0.7).toFixed(2)})`;
+      } else if (id === '03') {
+        const s = state.sims['03'];
+        const sweep = document.getElementById('fx03-sweep');
+        const grid = document.getElementById('fx03-map-grid');
+        const tractor = document.getElementById('fx03-tractor-badge');
+        if (sweep) sweep.classList.toggle('hidden', !s.droneActive);
+        if (grid) grid.classList.toggle('hidden', !s.droneScanned);
+        if (tractor) tractor.classList.toggle('hidden', !s.tractorOn);
+        if (s.droneScanned) {
+          ['A', 'B', 'C', 'D'].forEach((k) => {
+            const z = s.zones[k];
+            const el = document.getElementById(`fx03-zone-${k}`);
+            if (!el) return;
+            const dry = z.moisture < 35;
+            const wet = z.moisture > 50;
+            const bg = dry
+              ? 'bg-[#9A4E0B]/88'
+              : wet
+              ? 'bg-[#0C5A8A]/88'
+              : 'bg-[#18583D]/86';
+            const statusText = z.irrigating ? '관수 중' : dry ? '건조' : wet ? '과습' : '적정';
+            el.className = `rounded-lg border border-white/75 p-2.5 flex flex-col justify-between transition-colors duration-300 text-white shadow-sm ${bg}`;
+            el.innerHTML = `
+              <div class="flex items-center justify-between text-[11px] font-bold overlay-text-shadow">
+                <span>${k}구역</span>
+                <span class="px-1.5 py-0.5 rounded bg-black/30 text-white">${statusText}</span>
+              </div>
+              <div class="text-base font-bold tabular-nums overlay-text-shadow">${z.moisture.toFixed(0)}%</div>
+            `;
+          });
+        }
+      } else if (id === '04') {
+        const s = state.sims['04'];
+        const cool = document.getElementById('fx04-cool');
+        const fan = document.getElementById('fx04-fan');
+        const feed = document.getElementById('fx04-feed-badge');
+        if (cool) cool.style.opacity = s.coolingOn ? '1' : '0';
+        if (fan) fan.style.opacity = s.fanLevel === 0 ? '0' : s.fanLevel === 1 ? '0.55' : '1';
+        if (feed) feed.classList.toggle('hidden', !s.feederOn);
+      } else if (id === '05') {
+        const s = state.sims['05'];
+        const turbid = document.getElementById('fx05-turbid');
+        const bubbles = document.getElementById('fx05-bubbles');
+        const flt = document.getElementById('fx05-filter');
+        if (turbid) {
+          const alpha = Math.max(0, Math.min(0.45, (s.turbidity - 3.5) * 0.045));
+          turbid.style.backgroundColor = `rgba(92, 83, 53, ${alpha.toFixed(2)})`;
+        }
+        if (bubbles) bubbles.setAttribute('opacity', s.oxygenOn ? '1' : '0');
+        if (flt) flt.setAttribute('opacity', s.filterOn ? '1' : '0');
+      } else if (id === '06') {
+        const s = state.sims['06'];
+        const scan = document.getElementById('fx06-scan-zone');
+        const hud = document.getElementById('fx06-inspect-hud');
+        const gradeEl = document.getElementById('fx06-hud-grade');
+        const specEl = document.getElementById('fx06-hud-spec');
+        const active = s.conveyorOn && s.cameraOn;
+        if (scan) scan.classList.toggle('hidden', !active);
+        if (hud) hud.classList.toggle('hidden', !(active && s.currentItem));
+        if (active && s.currentItem && gradeEl && specEl) {
+          const it = s.currentItem;
+          gradeEl.textContent = it.assigned;
+          specEl.innerHTML = `크기 ${it.size}mm · 무게 ${it.weight}g<br>착색 ${it.color}% · 외관 ${it.defect ? '결함 감지' : '양호'}`;
+        }
+      }
+    }
+
+    // 미션 완료 기록
+    function completeMission(id) {
+      if (state.completed.has(id)) return;
+      state.completed.add(id);
+      saveProgressToStorage();
+      updateHeaderProgress();
+      updateMissionPill(id);
+      const fac = FACILITIES.find((f) => f.id === id);
+      showToast(`${id}. ${fac.name} 체험 미션을 완료했습니다. 자유롭게 설비를 계속 조작할 수 있습니다.`);
+    }
+
+    function updateHeaderProgress() {
+      document.getElementById('header-progress').textContent = `${state.completed.size} / ${FACILITIES.length}`;
+    }
+
+    function updateMissionPill(id) {
+      const pill = document.getElementById('stage-mission-pill');
+      if (!pill) return;
+      if (state.completed.has(id)) {
+        pill.textContent = '미션 완료';
+        pill.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#EBF4EE] text-[#246346]';
+      } else {
+        pill.textContent = '미션 진행 중';
+        pill.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FAFAF7] border border-[#E3E2DA] text-[#686E67]';
+      }
+    }
+
+    // =========================================================================
+    // 학습 결과 요약 모달 및 전체 초기화
+    // =========================================================================
+    function openSummaryModal() {
+      state.resetConfirmPending = false;
+      const resetBtn = document.getElementById('btn-reset-all');
+      if (resetBtn) resetBtn.textContent = '전체 체험 기록 초기화';
+
+      const body = document.getElementById('summary-body');
+      const doneCount = state.completed.size;
+      const pct = Math.round((doneCount / FACILITIES.length) * 100);
+
+      const cards = FACILITIES.map((fac) => {
+        const done = state.completed.has(fac.id);
+        const visited = state.visited.has(fac.id);
+        const badge = done
+          ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-[#EBF4EE] text-[#246346]">미션 완료</span>'
+          : visited
+          ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-[#FDF5E8] text-[#B86B1A]">탐험 중</span>'
+          : '<span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FAFAF7] border border-[#E3E2DA] text-[#686E67]">미체험</span>';
+
+        const jobs = fac.careers.map((c) => c.title).join(' · ');
+        return `
+          <div class="p-4 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold px-2 py-0.5 rounded bg-[#183D35] text-white">${fac.id}</span>
+                <span class="text-sm font-bold text-[#183D35]">${fac.name}</span>
+                <span class="text-xs text-[#686E67] hidden sm:inline">${fac.subject}</span>
+              </div>
+              ${badge}
+            </div>
+            <p class="text-xs text-[#2B302D] leading-relaxed">${fac.coreTech[0]}</p>
+            <div class="text-[11px] text-[#686E67]"><strong class="text-[#183D35]">관련 진로:</strong> ${jobs}</div>
+          </div>
+        `;
+      }).join('');
+
+      body.innerHTML = `
+        <div class="p-4 rounded-xl bg-[#FAFAF7] border border-[#E3E2DA] flex items-center justify-between gap-4">
+          <div>
+            <div class="text-xs font-semibold text-[#686E67]">전체 체험 달성률</div>
+            <div class="text-2xl font-bold text-[#183D35] mt-0.5 tabular-nums">${doneCount} / ${FACILITIES.length} 시설 완료 (${pct}%)</div>
+          </div>
+          <div class="w-36 h-2.5 rounded-full bg-[#E3E2DA] overflow-hidden">
+            <div class="h-full bg-[#246346]" style="width:${pct}%"></div>
+          </div>
+        </div>
+        <div class="space-y-2.5">${cards}</div>
+      `;
+
+      document.getElementById('summary-modal').classList.remove('hidden');
+    }
+
+    function closeSummaryModal() {
+      document.getElementById('summary-modal').classList.add('hidden');
+    }
+
+    function requestResetAllProgress() {
+      const btn = document.getElementById('btn-reset-all');
+      if (!state.resetConfirmPending) {
+        state.resetConfirmPending = true;
+        btn.textContent = '한 번 더 누르면 모든 기록이 초기화됩니다';
+        return;
+      }
+      state.visited.clear();
+      state.completed.clear();
+      FACILITIES.forEach((f) => {
+        state.sims[f.id] = createInitialSim(f.id);
+      });
+      saveProgressToStorage();
+      updateHeaderProgress();
+      renderMapMarkers();
+      if (state.activeId) {
+        updateMissionPill(state.activeId);
+        buildFacilityControls(state.activeId);
+        syncActiveFX();
+        syncActiveUI();
+      }
+      closeSummaryModal();
+      showToast('모든 체험 기록을 초기화했습니다.');
+    }
+
+    // 유틸리티 함수
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function inRange(v, min, max) { return v >= min && v <= max; }
+    function makeMetric(label, value, target, status) { return { label, value, target, status }; }
+    function rangeStatus(v, min, max, warnMin, warnMax) {
+      if (v >= min && v <= max) return 'normal';
+      if (v >= warnMin && v <= warnMax) return 'warn';
+      return 'danger';
+    }
+    function setToggleBtn(id, active, onLabel, offLabel) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = active ? onLabel : offLabel;
+      el.className = `px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shrink-0 ${
+        active ? 'bg-[#183D35] text-white border-[#183D35]' : 'bg-[#FAFAF7] text-[#183D35] border-[#E3E2DA] hover:bg-[#F2F1EA]'
+      }`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast-box');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 3000);
+    }
+  </script>
+</body>
+</html>
