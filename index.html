@@ -44,6 +44,8 @@
 
     /* 지도 확대 전환 */
     #map-viewport {
+      width: min(100%, 1440px, calc((100dvh - 7rem) * 16 / 9));
+      height: auto;
       transition: transform 0.65s var(--ease), opacity 0.45s ease;
       transform-origin: center center;
       will-change: transform, opacity;
@@ -82,6 +84,138 @@
     .map-marker:hover {
       transform: translate(-50%, -50%) scale(1.06);
       z-index: 30;
+    }
+
+    #map-guide { pointer-events: none; }
+    .map-marker:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+
+    @media (max-width: 1199px), (max-height: 680px) {
+      #map-screen:not(.hidden) {
+        display: block;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: clamp(.65rem, 2vw, 1.25rem);
+      }
+
+      #map-viewport {
+        display: grid;
+        grid-template-areas: "art" "choices" "guide";
+        align-items: start;
+        gap: .75rem;
+        width: min(100%, 76rem);
+        height: auto;
+        margin-inline: auto;
+      }
+
+      #map-art { grid-area: art; max-height: none; }
+
+      #map-markers-layer {
+        grid-area: choices;
+        position: static;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .5rem;
+      }
+
+      #map-markers-layer .map-marker {
+        position: static;
+        transform: none;
+        justify-content: flex-start;
+        gap: .45rem;
+        min-width: 0;
+        min-height: 48px;
+        padding: .45rem;
+        border: 1px solid var(--line);
+        border-radius: .75rem;
+        background: var(--surface);
+        text-align: left;
+      }
+
+      .map-marker .map-marker-number {
+        flex-shrink: 0;
+        box-shadow: none;
+      }
+
+      .map-marker .map-marker-label {
+        display: block;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        font-size: clamp(.875rem, 1.5vw, 1.125rem);
+        white-space: normal;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+      }
+
+      #map-guide {
+        grid-area: guide;
+        position: static;
+        justify-content: flex-start;
+        gap: .5rem .85rem;
+        padding: .65rem .75rem;
+        background: var(--surface);
+        box-shadow: none;
+        backdrop-filter: none;
+      }
+
+      #map-guide > div { flex-wrap: wrap; }
+      #map-guide #prefetch-status { display: none; }
+    }
+
+    @media (min-width: 700px) and (orientation: landscape) {
+      #map-viewport {
+        grid-template-areas: "art choices" "guide choices";
+        grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 1023px), (max-height: 620px) {
+      #facility-view:not(.hidden) {
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      #facility-view .facility-scene,
+      #facility-view > aside {
+        flex: none;
+        width: 100%;
+        height: auto;
+      }
+
+      #facility-view > aside { border-left: 0; border-top: 1px solid var(--line); }
+      #facility-view #facility-stage {
+        grid-template-rows: auto clamp(12rem, 49vw, 26rem) auto;
+        height: auto;
+      }
+
+      #facility-view aside button { min-height: 44px; }
+      #tab-panel-control, #tab-panel-career { overflow: visible; }
+    }
+
+    @media (max-width: 520px) {
+      #app-header { gap: .3rem; padding-inline: .5rem; }
+      #app-brand, #app-actions { gap: .35rem; }
+      #app-brand h1 { font-size: .875rem; white-space: nowrap; }
+      #app-header button { min-height: 44px; }
+      #app-brand button { min-width: 44px; }
+      #app-actions button { padding-inline: .5rem; }
+      #app-actions #btn-back-map { display: none; }
+      #app-actions button[onclick="reloadCurrentImage()"] { min-width: 44px; }
+      #app-actions .app-progress { padding-inline: .4rem; }
+    }
+
+    @media (max-width: 360px) {
+      #app-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        height: auto;
+        padding-block: .4rem;
+      }
+      #app-actions { flex-wrap: wrap; }
     }
 
     /* 센서·설비 핫스팟 */
@@ -254,8 +388,8 @@
 <body class="flex flex-col">
 
   <!-- 상단 통합 네비게이션 바 -->
-  <header class="h-16 px-4 md:px-7 bg-[#FFFFFC] border-b border-[#E3E2DA] flex items-center justify-between z-30 shrink-0">
-    <div class="flex items-center gap-3 min-w-0">
+  <header id="app-header" class="h-16 px-4 md:px-7 bg-[#FFFFFC] border-b border-[#E3E2DA] flex items-center justify-between z-30 shrink-0">
+    <div id="app-brand" class="flex items-center gap-3 min-w-0">
       <button
         type="button"
         onclick="returnToMap()"
@@ -278,11 +412,12 @@
       </div>
     </div>
 
-    <div class="flex items-center gap-2 md:gap-2.5 shrink-0">
+    <div id="app-actions" class="flex items-center gap-2 md:gap-2.5 shrink-0">
       <!-- 이미지 다시 렌더링 버튼 -->
       <button
         type="button"
         onclick="reloadCurrentImage()"
+        aria-label="이미지 다시 불러오기"
         title="현재 화면의 이미지를 다시 불러옵니다"
         class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E3E2DA] text-[#183D35] text-xs font-medium hover:bg-[#F3F2EC] transition cursor-pointer"
       >
@@ -293,7 +428,7 @@
       </button>
 
       <!-- 전체 탐험 진행률 -->
-      <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA] text-xs md:text-sm">
+      <div class="app-progress flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA] text-xs md:text-sm">
         <span class="text-[#686E67] hidden sm:inline">탐험 진행률</span>
         <span id="header-progress" class="font-bold text-[#183D35] tabular-nums">0 / 6</span>
       </div>
@@ -328,13 +463,13 @@
     <!-- 1. 전체 단지 조감도 화면 -->
     <section id="map-screen" class="relative w-full h-full flex items-center justify-center overflow-hidden p-3 md:p-6">
       <div id="map-viewport" class="relative w-full h-full max-w-[1440px] flex items-center justify-center">
-        <div class="relative w-full max-h-full aspect-[16/9] rounded-2xl border border-[#E3E2DA] bg-[#F2F1EB] overflow-hidden">
+        <div id="map-art" class="relative w-full max-h-full aspect-[16/9] rounded-2xl border border-[#E3E2DA] bg-[#F2F1EB] overflow-hidden">
 
           <!-- AI 생성 고화질 건축 모형 전체 조감도 -->
           <img
             id="master-map-img"
             alt="미래 농축수산업 기술 단지 6개 시설 건축 모형 조감도"
-            class="render-photo w-full h-full object-cover block pointer-events-none"
+            class="render-photo w-full h-full object-contain block pointer-events-none"
           />
 
           <!-- 조감도 렌더링 로딩 상태 -->
@@ -359,11 +494,13 @@
             </button>
           </div>
 
-          <!-- 01~06 시설 인터랙티브 마커 레이어 -->
-          <div id="map-markers-layer" class="absolute inset-0 z-20"></div>
+        </div>
+
+        <!-- 01~06 시설 선택 -->
+        <div id="map-markers-layer" class="absolute inset-0 z-20"></div>
 
           <!-- 하단 단지 안내 캡션 -->
-          <div class="absolute bottom-3 left-3 right-3 md:left-5 md:right-auto bg-[#FFFFFC]/96 backdrop-blur-md border border-[#183D35]/20 shadow-md rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 z-20">
+          <div id="map-guide" class="absolute bottom-3 left-3 right-3 md:left-5 md:right-auto bg-[#FFFFFC] border border-[#183D35]/20 shadow-md rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 z-20">
             <div class="flex items-center gap-2 text-xs md:text-sm text-[#183D35] font-semibold">
               <span class="w-2 h-2 rounded-full bg-[#246346]"></span>
               <span>탐험할 체험시설(01–06)을 선택해 내부 설비를 조작하고 미션을 해결하세요.</span>
@@ -375,7 +512,6 @@
               <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#246346] inline-block"></span> 미션 완료</span>
             </div>
           </div>
-        </div>
       </div>
     </section>
 
@@ -385,7 +521,7 @@
       class="hidden opacity-0 absolute inset-0 bg-[#FAFAF7] flex flex-col lg:flex-row overflow-hidden z-20"
     >
       <!-- 좌측/상단: 실사 시설 공간 뷰 + 센서 핫스팟 + 작동 오버레이 -->
-      <div class="relative flex-1 h-[50%] lg:h-full p-3 md:p-5 flex items-center justify-center">
+      <div class="facility-scene relative flex-1 h-[50%] lg:h-full p-3 md:p-5 flex items-center justify-center">
         <div id="facility-stage" class="relative w-full h-full max-w-[1120px] max-h-full rounded-2xl bg-[#EAEAE2] border border-[#E3E2DA] overflow-hidden">
           <p id="facility-notice">교육용 가상 시뮬레이션 · 적정 범위는 품종과 생육·사육 단계에 따라 달라질 수 있습니다</p>
 
@@ -948,14 +1084,14 @@
         btn.type = 'button';
         btn.style.left = `${fac.x}%`;
         btn.style.top = `${fac.y}%`;
-        btn.className = 'map-marker absolute -translate-x-1/2 -translate-y-1/2 flex items-center cursor-pointer focus:outline-none';
+        btn.className = 'map-marker absolute -translate-x-1/2 -translate-y-1/2 flex items-center cursor-pointer';
         btn.setAttribute('aria-label', `${fac.id} ${fac.name} 체험관 입장`);
 
         btn.innerHTML = `
-          <span class="w-8 h-8 md:w-9 md:h-9 rounded-full border-2 border-white text-xs md:text-[13px] font-bold flex items-center justify-center shadow-md ${badgeBg}">
+          <span class="map-marker-number w-8 h-8 md:w-9 md:h-9 rounded-full border-2 border-white text-xs md:text-[13px] font-bold flex items-center justify-center shadow-md ${badgeBg}">
             ${fac.id}
           </span>
-          <span class="ml-2 px-3 py-1.5 rounded-lg bg-[#FFFFFC] border border-[#183D35]/25 text-[#183D35] text-xs md:text-[13px] font-bold whitespace-nowrap flex items-center shadow-md">
+          <span class="map-marker-label ml-2 px-3 py-1.5 rounded-lg bg-[#FFFFFC] border border-[#183D35]/25 text-[#183D35] text-xs md:text-[13px] font-bold whitespace-nowrap flex items-center shadow-md">
             ${fac.name}${statusTag}
           </span>
         `;
@@ -979,6 +1115,11 @@
       state.domReady = false;
 
       const viewport = document.getElementById('map-viewport');
+      if (getComputedStyle(viewport).display === 'grid') {
+        state.isTransitioning = false;
+        openFacilityView(facility);
+        return;
+      }
       const offsetX = (50 - facility.x) * 1.25;
       const offsetY = (50 - facility.y) * 1.25;
       viewport.style.transform = `scale(2.15) translate(${offsetX}%, ${offsetY}%)`;
@@ -1002,6 +1143,7 @@
 
       mapScreen.classList.add('hidden');
       facView.classList.remove('hidden');
+      facView.scrollTop = 0;
       backBtn.classList.remove('hidden');
       backBtn.classList.add('flex');
 
