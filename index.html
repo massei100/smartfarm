@@ -725,13 +725,14 @@
         id: '02',
         name: '수직농장',
         subject: 'LED와 양액을 이용한 상추 재배',
+        photo: 'assets/facility-02.jpg?v=pump',
         x: 50,
         y: 29,
         missionDesc:
           '광량과 양액 상태가 상추 재배에 적합하지 않습니다. LED 밝기, 냉방 장치, 양액 EC(1.2~1.6)·pH(5.8~6.4) 및 순환 펌프를 조절해 적정 환경을 5초간 유지하세요.',
         hotspots: [
-          { x: 26, y: 28, tag: '광 제어 설비', title: '식물 생장용 LED 조명', desc: '태양광 대신 광합성에 필요한 파장과 광량(PPFD)을 정밀하게 공급해 계절과 날씨에 관계없이 재배합니다.' },
-          { x: 52, y: 18, tag: '공조 설비', title: '실내 냉방·공조 장치', desc: 'LED 조명에서 발생하는 열을 제거하고 밀폐된 실내 온도를 엽채류 적정 범위(18~22°C)로 유지합니다.' },
+          { x: 56, y: 26, tag: '광 제어 설비', title: '식물 생장용 LED 조명', desc: '태양광 대신 광합성에 필요한 파장과 광량(PPFD)을 정밀하게 공급해 계절과 날씨에 관계없이 재배합니다.' },
+          { x: 27, y: 39, tag: '공조 설비', title: '실내 냉방·공조 장치', desc: 'LED 조명에서 발생하는 열을 제거하고 밀폐된 실내 온도를 엽채류 적정 범위(18~22°C)로 유지합니다.' },
           { x: 76, y: 74, tag: '양액 설비', title: '양액 탱크 및 순환 펌프', desc: '물과 필수 무기양분을 일정한 농도(EC)와 산도(pH)로 배합해 다층 재배 베드에 순환 공급합니다.' }
         ],
         coreTech: [
@@ -1007,10 +1008,14 @@
       return media.decode();
     }
 
+    function facilityPhoto(facility) {
+      return facility.photo ?? `assets/facility-${facility.id}.jpg`;
+    }
+
     async function prefetchFacilityPhotos() {
       const status = document.getElementById('prefetch-status');
       const results = await Promise.allSettled(
-        FACILITIES.map(fac => preloadPhoto(`assets/facility-${fac.id}.jpg`))
+        FACILITIES.map(fac => preloadPhoto(facilityPhoto(fac)))
       );
       const readyCount = results.filter(result => result.status === 'fulfilled').length;
       status.textContent = readyCount === FACILITIES.length
@@ -1047,7 +1052,7 @@
     function loadFacilityPhoto(facility) {
       document.getElementById('facility-loader-title').textContent = `${facility.name} 이미지를 불러오는 중입니다`;
       return displayPhoto(
-        `assets/facility-${facility.id}.jpg`, 'facility-photo-img', 'facility-loader', 'facility-error',
+        facilityPhoto(facility), 'facility-photo-img', 'facility-loader', 'facility-error',
         () => state.activeId === facility.id
       );
     }
