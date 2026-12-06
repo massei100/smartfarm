@@ -1561,6 +1561,7 @@
         box.innerHTML = `
           <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
             <div class="text-xs font-bold text-[#183D35]">축사 환기팬 단계</div>
+            <p class="text-sm text-[#4A504A] leading-relaxed">환기팬으로 습도를 조절하세요. 강풍은 습기와 암모니아를 빠르게 빼고, 약풍은 축사가 너무 차갑거나 건조할 때 온도와 습도가 회복되도록 돕습니다.</p>
             <div class="grid grid-cols-3 gap-1.5">
               <button type="button" id="c04-fan-0" onclick="setFan04(0)" class="py-2 rounded-lg text-xs font-bold border transition cursor-pointer">정지</button>
               <button type="button" id="c04-fan-1" onclick="setFan04(1)" class="py-2 rounded-lg text-xs font-bold border transition cursor-pointer">약풍</button>
@@ -1713,6 +1714,11 @@
     // 실시간 시뮬레이션 엔진 (500ms 주기 — 점진적 변화 및 인과관계 반영)
     // =========================================================================
     const HOLD_TARGET_SEC = 5.0;
+    const BARN_FAN_TARGETS = [
+      { temperature: 28, humidity: 76, ammonia: 24 },
+      { temperature: 21, humidity: 64, ammonia: 8 },
+      { temperature: 16, humidity: 47, ammonia: 4 },
+    ];
     const SORT_TARGET_COUNT = 6;
 
     function startSimulationLoop() {
@@ -1783,22 +1789,12 @@
 
         if (id === '04') {
           const s = state.sims['04'];
-          let tDelta = 0.18;
-          if (s.fanLevel === 1) tDelta -= 0.18;
-          if (s.fanLevel === 2) tDelta -= 0.34;
-          if (s.coolingOn) tDelta -= 0.28;
-          s.temp = clamp(s.temp + tDelta, 12.0, 34.0);
-
-          let hDelta = 0.25;
-          if (s.fanLevel === 1) hDelta -= 0.45;
-          if (s.fanLevel === 2) hDelta -= 0.9;
-          if (s.coolingOn) hDelta -= 0.3;
-          s.humidity = clamp(s.humidity + hDelta, 40.0, 88.0);
-
-          let aDelta = 0.32;
-          if (s.fanLevel === 1) aDelta -= 0.55;
-          if (s.fanLevel === 2) aDelta -= 1.25;
-          s.ammonia = clamp(s.ammonia + aDelta, 3.0, 26.0);
+          const target = BARN_FAN_TARGETS[s.fanLevel];
+          const temperature = target.temperature - (s.coolingOn ? 6 : 0);
+          const humidity = target.humidity - (s.coolingOn ? 5 : 0);
+          s.temp = clamp(s.temp + (temperature - s.temp) * 0.10, 12.0, 34.0);
+          s.humidity += (humidity - s.humidity) * 0.10;
+          s.ammonia += (target.ammonia - s.ammonia) * 0.12;
 
           const envOk = inRange(s.temp, 14, 22) && inRange(s.humidity, 50, 70) && s.ammonia <= 10.0;
           const watchOk = s.cows.every((c) => c.flagged === c.needsWatch);
@@ -1916,12 +1912,17 @@
       }
       if (id === '04') {
         const s = state.sims['04'];
-        if (s.ammonia > 10) return '암모니아 농도가 높아요. 환기팬을 강풍으로 켜세요.';
-        if (s.temp > 22) return '축사 온도가 높아요. 냉방 장치와 환기팬을 가동하세요.';
-        if (s.humidity > 70) return '습도가 높아요. 환기팬을 유지해 습기를 빼세요.';
+        if (s.temp < 14 || s.humidity < 50) {
+          if (s.coolingOn) return '축사가 너무 차갑거나 건조해요. 냉방 장치를 끄세요.';
+          if (s.fanLevel !== 1) return '온도나 습도가 낮아요. 축사 환기팬을 ‘약풍’으로 바꾸세요.';
+          return '약풍을 유지하며 온도 14°C 이상, 습도 50% 이상으로 회복되는지 확인하세요.';
+        }
+        if (s.ammonia > 10) return s.fanLevel === 2 ? '강풍을 유지해 암모니아를 10 ppm 이하로 낮추세요.' : '암모니아가 높아요. 환기팬을 ‘강풍’으로 바꾸세요.';
+        if (s.fanLevel !== 1) return '환기팬을 ‘약풍’으로 바꿔 온도와 습도를 안정시키세요.';
+        if (s.temp > 22 || s.humidity > 70) return '약풍을 유지하며 온도 22°C 이하, 습도 70% 이하로 내려오는지 확인하세요.';
         const watchOk = s.cows.every((c) => c.flagged === c.needsWatch);
         if (!watchOk) return '활동량과 섭취량이 낮은 103호 개체를 추가 관찰로 지정하세요.';
-        return '축사 환경과 관찰 지정이 완료됐어요. 상태를 유지하세요.';
+        return '축사 환경과 관찰 지정이 목표에 들어왔어요. 이 상태를 5초간 유지하세요.';
       }
       if (id === '05') {
         const s = state.sims['05'];
@@ -2034,7 +2035,11 @@
 
         [0, 1, 2].forEach((lv) => {
           const b = document.getElementById(`c04-fan-${lv}`);
-          if (b) b.className = `py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${s.fanLevel === lv ? btnOn : btnOff}`;
+          if (b) {
+            const selected = s.fanLevel === lv;
+            b.className = `py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${selected ? btnOn : btnOff}`;
+            b.setAttribute('aria-pressed', String(selected));
+          }
         });
         setToggleBtn('c04-cool', s.coolingOn, '냉방 장치 ON', '냉방 장치 켜기');
         setToggleBtn('c04-feed', s.feederOn, '자동 사료 공급 중', '자동 사료 공급기');
