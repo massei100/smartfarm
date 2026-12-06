@@ -55,6 +55,49 @@
       transition: opacity 0.38s ease;
     }
 
+    #mission-guide:not([hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .3rem .85rem;
+      flex-shrink: 0;
+      padding: .55rem clamp(.7rem, 2vw, 1.75rem);
+      background: #f8ead3;
+      color: #4e3009;
+      border-bottom: 1px solid #d7ba8c;
+    }
+    #mission-guide[data-state="ready"], #mission-guide[data-state="done"] {
+      background: #e8f4eb;
+      color: #183d35;
+      border-color: #bdd5c2;
+    }
+    #mission-guide-label {
+      display: block;
+      font-size: .8125rem;
+      font-weight: 700;
+    }
+    #mission-action-hint {
+      font-size: clamp(.95rem, 1.25vw, 1.2rem);
+      font-weight: 700;
+      line-height: 1.4;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    #mission-status-text { font-size: .875rem; margin-left: auto; }
+    #mission-guide-track {
+      grid-column: 1 / -1;
+      height: .25rem;
+      overflow: hidden;
+      border-radius: 9999px;
+      background: #c4b69b66;
+    }
+    #mission-goal { font-size: .9375rem; line-height: 1.55; word-break: keep-all; }
+
+    @media (max-width: 520px) {
+      #mission-guide:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+      #mission-status-text { margin-left: 0; }
+    }
+
     /* 실사 이미지 페이드인 */
     .render-photo {
       opacity: 0;
@@ -457,6 +500,17 @@
     </div>
   </header>
 
+  <section id="mission-guide" aria-label="현재 미션 안내" hidden>
+    <div>
+      <span id="mission-guide-label">지금 할 일</span>
+      <p id="mission-action-hint" aria-live="polite"></p>
+    </div>
+    <span id="mission-status-text"></span>
+    <div id="mission-guide-track" aria-hidden="true">
+      <div id="mission-progress-bar" class="h-full bg-[#246346] transition-all duration-300" style="width: 0%;"></div>
+    </div>
+  </section>
+
   <!-- 메인 콘텐츠 영역 -->
   <main class="relative flex-1 w-full h-full overflow-hidden bg-[#FAFAF7]">
 
@@ -607,15 +661,12 @@
         <div id="tab-panel-control" class="flex-1 overflow-y-auto p-4 md:p-5 space-y-4">
           <!-- 미션 상태 카드 -->
           <div id="mission-card" class="p-3.5 rounded-xl border border-[#E3E2DA] bg-[#FAFAF7] space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-[#183D35]">체험 미션</span>
-              <span id="mission-status-text" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white border border-[#E3E2DA] text-[#183D35] tabular-nums">목표 유지 0 / 5초</span>
-            </div>
-            <p id="mission-desc" class="text-xs text-[#2B302D] leading-relaxed"></p>
-            <div class="w-full h-2 rounded-full bg-[#E3E2DA] overflow-hidden">
-              <div id="mission-progress-bar" class="h-full bg-[#246346] transition-all duration-300" style="width: 0%;"></div>
-            </div>
-            <div id="mission-action-hint" class="text-xs font-semibold text-[#183D35] pt-0.5"></div>
+            <h3 class="text-sm font-bold text-[#183D35]">미션 완료 조건</h3>
+            <p id="mission-goal" class="font-semibold text-[#183D35]"></p>
+            <details class="text-xs text-[#2B302D] leading-relaxed">
+              <summary class="cursor-pointer font-medium">미션 상황 보기</summary>
+              <p id="mission-desc" class="mt-1.5"></p>
+            </details>
           </div>
 
           <!-- 실시간 측정 데이터 그리드 -->
@@ -701,6 +752,7 @@
         id: '01',
         name: '스마트 온실',
         subject: '토마토 생육 환경 관리',
+        missionGoal: '온도 22~26°C · 습도 60~75% · 일사량 450~650 W/m²를 동시에 5초간 유지',
         x: 22,
         y: 31,
         missionDesc:
@@ -725,6 +777,7 @@
         id: '02',
         name: '수직농장',
         subject: 'LED와 양액을 이용한 상추 재배',
+        missionGoal: '순환 펌프를 켜고 광량 180~240 PPFD · 온도 18~22°C · EC 1.2~1.6 · pH 5.8~6.4를 5초간 유지',
         photo: 'assets/facility-02.jpg?v=pump',
         x: 50,
         y: 29,
@@ -749,6 +802,7 @@
         id: '03',
         name: '노지 스마트팜',
         subject: '드론과 데이터를 활용한 정밀 농업',
+        missionGoal: '드론 스캔 후 A~D 네 구역의 토양 수분을 모두 35~50%로 맞춰 5초간 유지',
         x: 78,
         y: 31,
         missionDesc:
@@ -772,6 +826,7 @@
         id: '04',
         name: '스마트 축산',
         subject: '젖소의 사육 환경 및 건강 관리',
+        missionGoal: '관찰 대상 젖소를 지정하고 온도 14~22°C · 습도 50~70% · 암모니아 10 ppm 이하를 5초간 유지',
         x: 22,
         y: 69,
         missionDesc:
@@ -795,6 +850,7 @@
         id: '05',
         name: '스마트 양식',
         subject: '어류의 수질 및 사육 환경 관리',
+        missionGoal: '과다 급이를 끄고 수온 18~21°C · 용존산소 6.5~9.0 mg/L · pH 7.0~7.8 · 탁도 5.0 NTU 이하를 5초간 유지',
         x: 50,
         y: 71,
         missionDesc:
@@ -818,6 +874,7 @@
         id: '06',
         name: 'AI 수확·선별 센터',
         subject: 'AI 이미지 인식과 농산물 자동 분류',
+        missionGoal: '크기 75~80mm · 착색률 80~85%로 기준을 설정하고, 결함 분리와 세 장비를 켜 사과 6개를 자동 분류',
         x: 78,
         y: 69,
         missionDesc:
@@ -1149,6 +1206,7 @@
       mapScreen.classList.add('hidden');
       facView.classList.remove('hidden');
       facView.scrollTop = 0;
+      document.getElementById('mission-guide').hidden = false;
       backBtn.classList.remove('hidden');
       backBtn.classList.add('flex');
 
@@ -1156,6 +1214,8 @@
       document.getElementById('stage-name').textContent = facility.name;
       document.getElementById('stage-subject').textContent = facility.subject;
       document.getElementById('mission-desc').textContent = facility.missionDesc;
+      document.getElementById('mission-goal').textContent = facility.missionGoal;
+      document.querySelector('#mission-card details').open = false;
       updateMissionPill(facility.id);
 
       // 사진 필터 초기화
@@ -1201,6 +1261,7 @@
         backBtn.classList.add('hidden');
         backBtn.classList.remove('flex');
         mapScreen.classList.remove('hidden');
+        document.getElementById('mission-guide').hidden = true;
 
         state.activeId = null;
         state.isTransitioning = false;
@@ -1808,19 +1869,35 @@
     function getNextActionHint(id) {
       if (id === '01') {
         const s = state.sims['01'];
-        if (s.solar > 650) return '일사량이 높아요. 차광막을 50%로 조절하세요.';
-        if (s.solar < 450) return '빛이 부족해요. 차광막을 50%로 낮추세요.';
-        if (s.temp > 26) return '온도가 높아요. 환기팬이나 천창을 켜세요.';
-        if (s.temp < 22) return '온도가 낮아요. 환기팬이나 천창을 닫으세요.';
-        if (s.humidity < 60) return '습도가 낮아요. 포그 분사를 켜세요.';
-        if (s.humidity > 75) return '습도가 높아요. 포그를 끄고 환기하세요.';
-        return '적정 범위입니다. 상태를 유지하세요.';
+        if (s.shadeLevel !== 50) return '자동 차광막에서 ‘반차광 (50%)’을 눌러 일사량을 맞추세요.';
+        if (s.temp < 22 || (s.temp < 24 && s.humidity < 60 && !s.fogOn)) {
+          const cooling = [];
+          if (s.fanOn) cooling.push('배기 환기팬 끄기');
+          if (s.skylightOpen) cooling.push('지붕 천창 닫기');
+          if (s.fogOn) cooling.push('고압 포그 끄기');
+          return cooling.length
+            ? `온도가 낮아요. ${cooling.join(' → ')}를 먼저 하세요.`
+            : '반차광을 유지하면서 온도가 24°C까지 오르기를 기다리세요.';
+        }
+        if (s.temp > 26) {
+          if (!s.fanOn) return '온도가 높아요. 배기 환기팬을 켜서 열기를 빼세요.';
+          return '배기 환기팬을 유지하면서 온도가 26°C 이하로 내려오는지 확인하세요.';
+        }
+        if (s.humidity < 60) return s.fogOn ? '포그 분사를 유지해 습도를 60% 이상으로 올리세요.' : '습도가 낮아요. 고압 포그를 켜서 습도를 높이세요.';
+        if (s.humidity > 75) {
+          if (s.fogOn) return '습도가 높아요. 고압 포그를 끄세요.';
+          return '포그를 끈 상태로 습도가 75% 이하로 내려오는지 확인하세요.';
+        }
+        if (s.fogOn && s.humidity >= 68) return '습도가 적정해요. 고압 포그를 끄고 목표 범위를 유지하세요.';
+        if (!inRange(s.solar, 450, 650)) return '반차광을 유지하면서 일사량이 목표 범위에 들어오는지 확인하세요.';
+        return '온도·습도·일사량이 목표에 들어왔어요. 이 상태를 5초간 유지하세요.';
       }
       if (id === '02') {
         const s = state.sims['02'];
         if (s.ppfd < 180) return '광량이 부족해요. LED 밝기를 65~80%로 높이세요.';
         if (s.ppfd > 240) return '광량이 너무 강해요. LED 밝기를 낮추세요.';
         if (s.temp > 22) return '실내 온도가 높아요. 냉방 장치를 켜세요.';
+        if (s.temp < 18) return s.coolingOn ? '실내 온도가 낮아요. 냉방 장치를 끄세요.' : '냉방을 끈 상태로 실내 온도가 18°C 이상으로 오르기를 기다리세요.';
         if (s.ec < 1.2) return '양액 농도(EC)가 낮아요. EC 원액을 투입하세요.';
         if (s.ec > 1.6) return '양액 농도(EC)가 높아요. 희석수를 보충하세요.';
         if (s.ph > 6.4) return '양액 pH가 높아요. 산성 보정(pH -)을 누르세요.';
@@ -1850,6 +1927,7 @@
         const s = state.sims['05'];
         if (s.feedMode === 'over') return '먹이가 과다해요. 급이량을 적정 급이 또는 중단으로 바꾸세요.';
         if (s.doLevel < 6.5) return '용존산소(DO)가 부족해요. 산소 공급기를 켜세요.';
+        if (s.doLevel > 9) return s.oxygenOn ? '용존산소(DO)가 높아요. 산소 공급기를 끄세요.' : '산소 공급을 끄고 용존산소가 9.0 mg/L 이하로 내려오기를 기다리세요.';
         if (s.turbidity > 5.0) return '물이 탁해요. 여과 장치를 켜서 수질을 정화하세요.';
         if (s.waterTemp > 21) return '수온이 높아요. 수온 조절기를 18~21°C로 낮추세요.';
         if (s.waterTemp < 18) return '수온이 낮아요. 수온 조절기를 18~21°C로 높이세요.';
@@ -2079,11 +2157,11 @@
         missionBar.style.width = `${Math.round(progressPct)}%`;
       }
 
-      // 다음 행동 한 줄 안내
-      if (actionHint) {
-        actionHint.textContent = isDone && allNormal ? '미션을 완료했습니다. 설비를 자유롭게 조작해 볼 수 있어요.' : getNextActionHint(id);
-        actionHint.className = `text-xs font-semibold pt-0.5 ${allNormal ? 'text-[#246346]' : 'text-[#B86B1A]'}`;
-      }
+      const guidance = document.getElementById('mission-guide');
+      guidance.dataset.state = isDone ? 'done' : allNormal ? 'ready' : 'adjust';
+      document.getElementById('mission-guide-label').textContent = isDone ? '체험 완료' : '지금 할 일';
+      const instruction = isDone ? '미션 완료! 설비를 더 조작하거나 전체 지도로 돌아가세요.' : getNextActionHint(id);
+      if (actionHint.textContent !== instruction) actionHint.textContent = instruction;
     }
 
     // =========================================================================
