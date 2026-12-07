@@ -54,6 +54,7 @@
     #facility-view {
       transition: opacity 0.38s ease;
     }
+    #facility-view[data-sim-paused="true"] #facility-fx-layer * { animation-play-state: paused; }
 
     #mission-guide:not([hidden]) {
       display: grid;
@@ -92,6 +93,12 @@
       background: #c4b69b66;
     }
     #mission-goal { font-size: .9375rem; line-height: 1.55; word-break: keep-all; }
+    #mission-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; }
+    #sim-pause { min-height: 44px; padding: .35rem .65rem; border: 1px solid currentColor; border-radius: .5rem; font-size: .875rem; font-weight: 700; }
+    #simulation-state { font-size: .8125rem; }
+    #decision-text { display: block; width: 100%; min-height: 5rem; border: 1px solid var(--line); border-radius: .5rem; padding: .55rem; }
+    #greenhouse-chart canvas { display: block; width: 100%; height: auto; margin-top: .15rem; }
+    #greenhouse-chart figure { margin-block: .35rem; }
 
     @media (max-width: 520px) {
       #mission-guide:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
@@ -505,7 +512,11 @@
       <span id="mission-guide-label">지금 할 일</span>
       <p id="mission-action-hint" aria-live="polite"></p>
     </div>
-    <span id="mission-status-text"></span>
+    <div id="mission-tools">
+      <span id="mission-status-text"></span>
+      <button id="sim-pause" type="button" aria-pressed="false" onclick="toggleSimulationPause()">일시정지</button>
+      <span id="simulation-state" role="status" hidden></span>
+    </div>
     <div id="mission-guide-track" aria-hidden="true">
       <div id="mission-progress-bar" class="h-full bg-[#246346] transition-all duration-300" style="width: 0%;"></div>
     </div>
@@ -663,7 +674,9 @@
           <div id="mission-card" class="p-3.5 rounded-xl border border-[#E3E2DA] bg-[#FAFAF7] space-y-2">
             <h3 class="text-sm font-bold text-[#183D35]">미션 완료 조건</h3>
             <p id="mission-goal" class="font-semibold text-[#183D35]"></p>
-            <details class="text-xs text-[#2B302D] leading-relaxed">
+            <p id="mission-phase" class="text-sm font-bold text-[#246346]" hidden></p>
+            <p id="facility-lesson" class="text-sm text-[#4A504A] leading-relaxed" hidden></p>
+            <details id="mission-context" class="text-xs text-[#2B302D] leading-relaxed" ontoggle="syncSimulationPause()">
               <summary class="cursor-pointer font-medium">미션 상황 보기</summary>
               <p id="mission-desc" class="mt-1.5"></p>
             </details>
@@ -677,12 +690,24 @@
             </div>
             <div id="metrics-grid" class="grid grid-cols-2 gap-2.5"></div>
           </div>
+          <section id="greenhouse-chart" class="rounded-xl border border-[#E3E2DA] p-3" hidden>
+            <h3 class="text-sm font-bold text-[#183D35]">온실 변화 그래프</h3>
+            <p class="text-xs text-[#4A504A]">최근 30초 · 오른쪽이 현재 · 초록 영역은 목표 범위</p>
+            <figure><figcaption class="text-xs font-semibold">온도 · 목표 22~26°C</figcaption><canvas id="trend-temp" width="400" height="70" role="img" aria-label="온도 변화"></canvas></figure>
+            <figure><figcaption class="text-xs font-semibold">습도 · 목표 60~75%</figcaption><canvas id="trend-humidity" width="400" height="70" role="img" aria-label="습도 변화"></canvas></figure>
+          </section>
 
           <!-- 설비 조작 컨트롤 영역 -->
           <div class="space-y-2.5">
             <div class="text-xs font-bold text-[#686E67]">설비 제어 패널</div>
             <div id="controls-container" class="space-y-2.5"></div>
           </div>
+          <details id="decision-log" class="p-3 rounded-xl border border-[#E3E2DA] bg-white" ontoggle="syncSimulationPause()">
+            <summary id="decision-heading" class="cursor-pointer text-sm font-bold text-[#183D35]">조작·판단 근거 기록</summary>
+            <label id="decision-prompt" for="decision-text" class="block mt-2 text-sm">무엇을 조작했고, 왜 그렇게 했나요? 수치나 결과가 어떻게 달라졌는지도 적어 보세요.</label>
+            <textarea id="decision-text" maxlength="500" rows="3" class="mt-2 text-sm" oninput="saveDecisionNote()"></textarea>
+            <button type="button" class="mt-2 rounded-lg border px-3 text-sm font-bold text-[#183D35]" onclick="document.getElementById('decision-log').open = false">기록 닫고 계속</button>
+          </details>
         </div>
 
         <!-- 탭 2: 핵심 기술 및 진로 탐색 -->
@@ -850,6 +875,7 @@
         id: '05',
         name: '스마트 양식',
         subject: '어류의 수질 및 사육 환경 관리',
+        lesson: '목표 수질은 교육용 예시입니다. 산소는 목표 범위 안에서 유지하세요. 남은 먹이가 분해되면 산소를 소비하고 물이 탁해집니다.',
         missionGoal: '과다 급이를 끄고 수온 18~21°C · 용존산소 6.5~9.0 mg/L · pH 7.0~7.8 · 탁도 5.0 NTU 이하를 5초간 유지',
         x: 50,
         y: 71,
@@ -874,22 +900,23 @@
         id: '06',
         name: 'AI 수확·선별 센터',
         subject: 'AI 이미지 인식과 농산물 자동 분류',
-        missionGoal: '크기 75~80mm · 착색률 80~85%로 기준을 설정하고, 결함 분리와 세 장비를 켜 사과 6개를 자동 분류',
+        missionGoal: '교육용 기준에 맞춰 사과 6개를 올바르게 분류하세요. 최소 크기 75mm, 최소 착색률 80%부터 시작하세요.',
+        lesson: '① AI 카메라는 크기·착색·외관 정보를 읽습니다. ② 자동 분류기는 사람이 정한 교육용 기준을 적용해 이동할 라인을 정합니다.',
         x: 78,
         y: 69,
         missionDesc:
-          '서로 다른 품질의 사과가 섞여 있습니다. 특품 기준(크기 75~80mm, 착색률 80~85%)과 외관 결함 자동 분리를 설정한 뒤, 컨베이어·AI 카메라·자동 분류 장치를 가동해 6개 이상 정확히 분류하세요.',
+          '결함 분리와 세 장비를 켜세요. 선택 가능한 최소 크기는 75~80mm, 최소 착색률은 80~85%이며 미션의 교육용 예시 정답은 75mm와 80%를 기준으로 합니다.',
         hotspots: [
           { x: 46, y: 36, tag: 'AI 비전 장치', title: '고속 광학 AI 카메라', desc: '컨베이어 위를 지나는 농산물을 다각도로 촬영해 크기, 착색률(색상), 멍·흠집 같은 외관 결함을 실시간 분석합니다.' },
           { x: 30, y: 66, tag: '이송·계측 장치', title: '컨베이어 벨트 및 무게 센서', desc: '농산물을 일정한 간격으로 이송하면서 개체별 정확한 무게(g)를 자동으로 측정합니다.' },
-          { x: 74, y: 60, tag: '분류 구동기', title: '자동 등급 분류 장치', desc: '설정된 품질 기준에 따라 농산물을 특품·상품·가공용 라인으로 신속하고 정확하게 분류합니다.' }
+          { x: 74, y: 60, tag: '분류 구동기', title: '자동 등급 분류 장치', desc: '사람이 정한 규칙에 따라 특품·상품·가공 후보로 나눕니다. 부패·오염 의심품은 출하 라인에서 제외해 따로 검토합니다.' }
         ],
         coreTech: [
           '머신비전 영상 판별: 카메라 영상과 무게 센서 데이터를 결합해 크기·색상·외관 결함을 사람보다 빠르고 일관되게 판별합니다.',
           '규칙 기반·AI 자동 선별: 출하 목적에 맞게 등급 기준을 유연하게 설정하고 자동 분류기로 포장 효율을 높입니다.'
         ],
         careers: [
-          { title: 'AI 개발자', desc: '농산물의 결함·당도·숙도를 정확하게 판별하는 딥러닝 컴퓨터 비전 모델을 학습하고 고도화합니다.' },
+          { title: 'AI 개발자', desc: '외관 카메라 영상으로 착색과 표면 흠집을 분석하는 모델을 만듭니다. 당도는 굴절계로 측정하거나 근적외선 센서와 별도 보정 모델로 추정합니다.' },
           { title: '머신비전 엔지니어', desc: '고속 카메라, 조명 광학계, 영상 처리 파이프라인을 결합해 선별 라인의 인식 정확도를 설계합니다.' },
           { title: '농업 로봇 엔지니어', desc: '농산물에 상처를 주지 않고 빠르고 정교하게 집어 분류하는 그리퍼와 수확·선별 로봇을 개발합니다.' },
           { title: '품질 관리 전문가', desc: '농산물 등급 표준을 수립하고 선별 데이터를 분석해 출하 품질과 유통 신뢰도를 관리합니다.' }
@@ -901,14 +928,14 @@
     const APPLE_SAMPLES = [
       { size: 82, weight: 295, color: 88, defect: false },
       { size: 73, weight: 240, color: 78, defect: false },
-      { size: 79, weight: 278, color: 84, defect: true },
+      { size: 79, weight: 278, color: 84, defect: '흠집' },
       { size: 84, weight: 310, color: 91, defect: false },
       { size: 76, weight: 262, color: 82, defect: false },
-      { size: 68, weight: 215, color: 72, defect: true },
+      { size: 68, weight: 215, color: 72, defect: '부패 의심' },
       { size: 81, weight: 288, color: 86, defect: false },
       { size: 74, weight: 248, color: 79, defect: false },
       { size: 78, weight: 274, color: 85, defect: false },
-      { size: 80, weight: 282, color: 76, defect: true },
+      { size: 80, weight: 282, color: 76, defect: '오염 의심' },
       { size: 77, weight: 266, color: 83, defect: false },
       { size: 71, weight: 230, color: 75, defect: false }
     ];
@@ -986,6 +1013,7 @@
           gradeA: 0,
           gradeB: 0,
           gradeC: 0,
+          gradeHold: 0,
           totalProcessed: 0,
           accurateCount: 0,
           currentItem: null
@@ -1004,6 +1032,9 @@
       visited: new Set(),
       completed: new Set(),
       sampleIdx: 0,
+      manuallyPaused: false,
+      decisionNotes: {},
+      greenhouseTrend: [],
       sims: {
         '01': createInitialSim('01'),
         '02': createInitialSim('02'),
@@ -1039,6 +1070,9 @@
         if (Array.isArray(parsed.completed)) {
           parsed.completed.forEach((id) => state.completed.add(id));
         }
+        for (const { id } of FACILITIES) {
+          if (typeof parsed.decisionNotes?.[id] === 'string') state.decisionNotes[id] = parsed.decisionNotes[id].slice(0, 500);
+        }
       } catch (e) {
         // 로컬 저장소 접근 불가 환경 무시
       }
@@ -1050,7 +1084,8 @@
           STORAGE_KEY,
           JSON.stringify({
             visited: Array.from(state.visited),
-            completed: Array.from(state.completed)
+            completed: Array.from(state.completed),
+            decisionNotes: state.decisionNotes
           })
         );
       } catch (e) {
@@ -1215,7 +1250,18 @@
       document.getElementById('stage-subject').textContent = facility.subject;
       document.getElementById('mission-desc').textContent = facility.missionDesc;
       document.getElementById('mission-goal').textContent = facility.missionGoal;
-      document.querySelector('#mission-card details').open = false;
+      const lesson = document.getElementById('facility-lesson');
+      lesson.textContent = facility.lesson ?? '';
+      lesson.hidden = !facility.lesson;
+      document.getElementById('mission-context').open = false;
+      document.getElementById('greenhouse-chart').hidden = facility.id !== '01';
+      document.getElementById('mission-phase').hidden = facility.id !== '02';
+      state.manuallyPaused = false;
+      const log = document.getElementById('decision-log');
+      log.open = false;
+      document.getElementById('decision-heading').textContent = '조작·판단 근거 기록';
+      document.getElementById('decision-prompt').textContent = '무엇을 조작했고, 왜 그렇게 했나요? 무엇이 달라졌나요?';
+      document.getElementById('decision-text').value = state.decisionNotes[facility.id] ?? '';
       updateMissionPill(facility.id);
 
       // 사진 필터 초기화
@@ -1294,6 +1340,7 @@
         panelCareer.classList.remove('hidden');
         panelCtrl.classList.add('hidden');
       }
+      syncSimulationPause();
     }
 
     // 현재 시설 초기화 (미션 완료 기록은 유지하면서 다시 체험)
@@ -1301,6 +1348,12 @@
       const id = state.activeId;
       if (!id) return;
       state.sims[id] = createInitialSim(id);
+      if (id === '01') {
+        state.greenhouseTrend.length = 0;
+        renderGreenhouseTrend();
+      }
+      if (id === '06') state.sampleIdx = 0;
+      state.manuallyPaused = false;
       buildFacilityControls(id);
       syncActiveFX();
       syncActiveUI();
@@ -1330,10 +1383,12 @@
       document.getElementById('popover-title').textContent = spot.title;
       document.getElementById('popover-desc').textContent = spot.desc;
       document.getElementById('hotspot-popover').classList.remove('hidden');
+      syncSimulationPause();
     }
 
     function closeHotspotPopover() {
       document.getElementById('hotspot-popover').classList.add('hidden');
+      syncSimulationPause();
     }
 
     // 기술 및 진로 탭 콘텐츠
@@ -1572,6 +1627,7 @@
             <button type="button" id="c04-cool" onclick="toggle04('coolingOn')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
             <button type="button" id="c04-feed" onclick="toggle04('feederOn')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
           </div>
+          <p class="text-sm text-[#4A504A]">사료 공급기는 급이 자동화를 보여주는 체험 장치입니다. 미션은 축사 환경 수치와 관찰 대상 지정으로 완료됩니다.</p>
           <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold text-[#183D35]">개체별 센서 모니터링 (추가 관찰 지정)</span>
@@ -1614,7 +1670,7 @@
         const s = state.sims['06'];
         box.innerHTML = `
           <div class="p-3 rounded-xl border border-[#E3E2DA] bg-white space-y-2.5">
-            <div class="text-xs font-bold text-[#183D35]">품질 분류 규칙 설정 (특품 기준)</div>
+            <div class="text-xs font-bold text-[#183D35]">교육용 가상 분류 기준 (특품)</div>
             <div class="space-y-1">
               <div class="flex justify-between text-[11px]">
                 <span class="text-[#686E67]">최소 크기 기준</span>
@@ -1630,7 +1686,7 @@
               <input type="range" min="65" max="90" step="5" value="${s.minColor}" oninput="setRule06('minColor', this.value)" class="w-full accent-[#183D35] cursor-pointer" />
             </div>
             <div class="flex items-center justify-between pt-1">
-              <span class="text-xs font-semibold text-[#183D35]">외관 결함 시 가공용 자동 분리</span>
+              <span class="text-xs font-semibold text-[#183D35]">단순 흠집을 가공 후보로 분리</span>
               <button type="button" id="c06-defect" onclick="toggle06('rejectDefect')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"></button>
             </div>
           </div>
@@ -1639,7 +1695,9 @@
             <button type="button" id="c06-cam" onclick="toggle06('cameraOn')" class="py-2.5 px-2 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
             <button type="button" id="c06-sort" onclick="toggle06('sorterOn')" class="py-2.5 px-2 rounded-xl border text-xs font-bold transition cursor-pointer"></button>
           </div>
-          <div class="grid grid-cols-3 gap-2 text-center">
+          <p class="text-sm text-[#4A504A]">부패·오염 의심품은 검토 보류됩니다. 가공 후보는 식품 안전 확인이 필요한 예시 등급입니다.</p>
+          <h4 class="text-sm font-bold text-[#183D35]">누적 처리 <span id="c06-total">0</span>개 · 등급별 누적</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
             <div class="p-2 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA]">
               <div class="text-[10px] text-[#686E67]">특품 분류</div>
               <div id="c06-ga" class="text-base font-bold text-[#246346] tabular-nums">0</div>
@@ -1649,8 +1707,12 @@
               <div id="c06-gb" class="text-base font-bold text-[#183D35] tabular-nums">0</div>
             </div>
             <div class="p-2 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA]">
-              <div class="text-[10px] text-[#686E67]">가공용 분리</div>
+              <div class="text-[10px] text-[#686E67]">가공 후보</div>
               <div id="c06-gc" class="text-base font-bold text-[#B86B1A] tabular-nums">0</div>
+            </div>
+            <div class="p-2 rounded-lg bg-[#FAFAF7] border border-[#E3E2DA]">
+              <div class="text-[10px] text-[#686E67]">검토 보류</div>
+              <div id="c06-hold" class="text-base font-bold text-[#B9382C] tabular-nums">0</div>
             </div>
           </div>
         `;
@@ -1695,6 +1757,13 @@
       const cow = state.sims['04'].cows.find((c) => c.code === code);
       if (!cow) return;
       cow.flagged = !cow.flagged;
+      if (cow.flagged) {
+        const log = document.getElementById('decision-log');
+        document.getElementById('decision-heading').textContent = '관찰 판단 근거 기록';
+        document.getElementById('decision-prompt').textContent = `왜 ${code}를 골랐나요? 활동량과 섭취량을 다른 개체와 비교해 적어 보세요.`;
+        log.open = true;
+        log.scrollIntoView({block: 'nearest'});
+      }
       if (cow.flagged && cow.needsWatch) {
         showToast(`${code} 젖소를 추가 관찰 대상으로 지정했습니다.`);
       } else if (cow.flagged && !cow.needsWatch) {
@@ -1719,13 +1788,86 @@
       { temperature: 21, humidity: 64, ammonia: 8 },
       { temperature: 16, humidity: 47, ammonia: 4 },
     ];
+
+    function saveDecisionNote() {
+      if (!state.activeId) return;
+      state.decisionNotes[state.activeId] = document.getElementById('decision-text').value;
+      saveProgressToStorage();
+    }
+
+    function simulationPauseReason() {
+      if (state.manuallyPaused) return '일시정지 중';
+      if (state.activeTab === 'career' ||
+          !document.getElementById('hotspot-popover').classList.contains('hidden') ||
+          !document.getElementById('summary-modal').classList.contains('hidden') ||
+          document.getElementById('mission-context').open ||
+          document.getElementById('decision-log').open) return '설명을 닫으면 자동으로 계속됩니다.';
+      return '';
+    }
+
+    function syncSimulationPause() {
+      const notice = document.getElementById('simulation-state');
+      const button = document.getElementById('sim-pause');
+      const reason = simulationPauseReason();
+      document.getElementById('facility-view').dataset.simPaused = String(Boolean(reason));
+      const label = state.manuallyPaused ? '계속하기' : '일시정지';
+      if (notice.textContent !== reason) notice.textContent = reason;
+      notice.hidden = !reason;
+      if (button.textContent !== label) button.textContent = label;
+      button.setAttribute('aria-pressed', String(state.manuallyPaused));
+    }
+
+    function toggleSimulationPause() {
+      state.manuallyPaused = !state.manuallyPaused;
+      syncSimulationPause();
+    }
+
+    function classifyApple(item, minSize, minColor, separateScratch) {
+      if (item.defect === '부패 의심' || item.defect === '오염 의심') return '검토 보류';
+      if (item.defect === '흠집') return separateScratch ? '가공 후보' : '상품';
+      return item.size >= minSize && item.color >= minColor ? '특품' : '상품';
+    }
+
+    function renderGreenhouseTrend() {
+      const samples = state.greenhouseTrend;
+      for (const { key, low, high, min, max, unit } of [
+        { key: 'temp', low: 22, high: 26, min: 18, max: 38, unit: '°C' },
+        { key: 'humidity', low: 60, high: 75, min: 28, max: 92, unit: '%' },
+      ]) {
+        const graph = document.getElementById(`trend-${key}`);
+        const ctx = graph.getContext('2d');
+        const w = graph.width;
+        const y = value => 5 + (max - value) / (max - min) * (graph.height - 10);
+        ctx.clearRect(0, 0, w, graph.height);
+        ctx.fillStyle = '#edf0e9';
+        ctx.fillRect(0, 0, w, graph.height);
+        ctx.fillStyle = '#cde7d3';
+        ctx.fillRect(0, y(high), w, y(low) - y(high));
+        if (samples.length === 0) continue;
+        ctx.strokeStyle = '#183d35';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        samples.forEach((sample, i) => {
+          const x = w - 3 - (samples.length - 1 - i) * (w - 6) / 59;
+          if (i === 0) ctx.moveTo(x, y(sample[key]));
+          else ctx.lineTo(x, y(sample[key]));
+        });
+        ctx.stroke();
+        const current = samples.at(-1)[key];
+        ctx.fillStyle = '#183d35';
+        ctx.beginPath();
+        ctx.arc(w - 3, y(current), 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        graph.setAttribute('aria-label', `${key === 'temp' ? '온도' : '습도'} 변화, 현재 ${current.toFixed(1)}${unit}`);
+      }
+    }
     const SORT_TARGET_COUNT = 6;
 
     function startSimulationLoop() {
       if (simTimer) clearInterval(simTimer);
       simTimer = setInterval(() => {
         const id = state.activeId;
-        if (!id || !state.domReady) return;
+        if (!id || !state.domReady || simulationPauseReason()) return;
 
         if (id === '01') {
           const s = state.sims['01'];
@@ -1749,6 +1891,9 @@
           const ok = inRange(s.temp, 22, 26) && inRange(s.humidity, 60, 75) && inRange(s.solar, 450, 650);
           s.holdSec = ok ? Math.min(HOLD_TARGET_SEC, s.holdSec + 0.5) : 0;
           if (s.holdSec >= HOLD_TARGET_SEC) completeMission('01');
+          state.greenhouseTrend.push({ temp: s.temp, humidity: s.humidity });
+          if (state.greenhouseTrend.length > 60) state.greenhouseTrend.shift();
+          renderGreenhouseTrend();
         }
 
         if (id === '02') {
@@ -1792,9 +1937,9 @@
           const target = BARN_FAN_TARGETS[s.fanLevel];
           const temperature = target.temperature - (s.coolingOn ? 6 : 0);
           const humidity = target.humidity - (s.coolingOn ? 5 : 0);
-          s.temp = clamp(s.temp + (temperature - s.temp) * 0.10, 12.0, 34.0);
-          s.humidity += (humidity - s.humidity) * 0.10;
-          s.ammonia += (target.ammonia - s.ammonia) * 0.12;
+          s.temp = clamp(s.temp + (temperature - s.temp) * 0.065, 12.0, 34.0);
+          s.humidity += (humidity - s.humidity) * 0.065;
+          s.ammonia += (target.ammonia - s.ammonia) * 0.08;
 
           const envOk = inRange(s.temp, 14, 22) && inRange(s.humidity, 50, 70) && s.ammonia <= 10.0;
           const watchOk = s.cows.every((c) => c.flagged === c.needsWatch);
@@ -1832,22 +1977,14 @@
             const item = APPLE_SAMPLES[state.sampleIdx % APPLE_SAMPLES.length];
             state.sampleIdx += 1;
 
-            let assigned = '상품';
-            if (item.defect && s.rejectDefect) {
-              assigned = '가공용';
-              s.gradeC += 1;
-            } else if (item.size >= s.minSize && item.color >= s.minColor && (!item.defect || !s.rejectDefect)) {
-              assigned = '특품';
-              s.gradeA += 1;
-            } else {
-              assigned = '상품';
-              s.gradeB += 1;
-            }
+            const assigned = classifyApple(item, s.minSize, s.minColor, s.rejectDefect);
+            const counter = { '특품': 'gradeA', '상품': 'gradeB', '가공 후보': 'gradeC', '검토 보류': 'gradeHold' };
+            s[counter[assigned]] += 1;
 
             // 교육용 표준 선별 규칙(결함 분리 + 특품 크기 75~80, 착색 80~85) 준수 시 정확 판별 인정
             const ruleValid = s.rejectDefect && inRange(s.minSize, 75, 80) && inRange(s.minColor, 80, 85);
             s.totalProcessed += 1;
-            if (ruleValid) s.accurateCount += 1;
+            if (ruleValid && s.accurateCount < SORT_TARGET_COUNT && assigned === classifyApple(item, 75, 80, true)) s.accurateCount += 1;
             s.currentItem = { ...item, assigned };
 
             if (s.accurateCount >= SORT_TARGET_COUNT) completeMission('06');
@@ -1884,16 +2021,19 @@
           if (s.fogOn) return '습도가 높아요. 고압 포그를 끄세요.';
           return '포그를 끈 상태로 습도가 75% 이하로 내려오는지 확인하세요.';
         }
+        if (s.temp <= 24 && (s.fanOn || s.skylightOpen)) return '온도가 목표에 들어왔어요. 켜 둔 배기 환기팬을 끄거나 열어 둔 천창을 닫아 과냉각을 막으세요.';
         if (s.fogOn && s.humidity >= 68) return '습도가 적정해요. 고압 포그를 끄고 목표 범위를 유지하세요.';
         if (!inRange(s.solar, 450, 650)) return '반차광을 유지하면서 일사량이 목표 범위에 들어오는지 확인하세요.';
         return '온도·습도·일사량이 목표에 들어왔어요. 이 상태를 5초간 유지하세요.';
       }
       if (id === '02') {
         const s = state.sims['02'];
-        if (s.ppfd < 180) return '광량이 부족해요. LED 밝기를 65~80%로 높이세요.';
-        if (s.ppfd > 240) return '광량이 너무 강해요. LED 밝기를 낮추세요.';
-        if (s.temp > 22) return '실내 온도가 높아요. 냉방 장치를 켜세요.';
+        if (!inRange(s.ppfd, 180, 240)) {
+          return inRange(s.ledBrightness, 65, 80) ? 'LED 설정이 반영되는 중이에요. 광량이 180~240 PPFD에 들어올 때까지 기다리세요.' : '1단계: LED 밝기를 65~80%로 맞춰 광량을 조절하세요.';
+        }
+        if (s.temp > 22) return s.coolingOn ? '냉방이 가동 중이에요. 온도가 22°C 이하로 내려오는지 기다리세요.' : '실내 온도가 높아요. 냉방 장치를 켜세요.';
         if (s.temp < 18) return s.coolingOn ? '실내 온도가 낮아요. 냉방 장치를 끄세요.' : '냉방을 끈 상태로 실내 온도가 18°C 이상으로 오르기를 기다리세요.';
+        if (s.coolingOn && s.temp <= 20) return '온도가 목표에 들어왔어요. 냉방 장치를 끄고 양액 상태를 확인하세요.';
         if (s.ec < 1.2) return '양액 농도(EC)가 낮아요. EC 원액을 투입하세요.';
         if (s.ec > 1.6) return '양액 농도(EC)가 높아요. 희석수를 보충하세요.';
         if (s.ph > 6.4) return '양액 pH가 높아요. 산성 보정(pH -)을 누르세요.';
@@ -1929,18 +2069,19 @@
         if (s.feedMode === 'over') return '먹이가 과다해요. 급이량을 적정 급이 또는 중단으로 바꾸세요.';
         if (s.doLevel < 6.5) return '용존산소(DO)가 부족해요. 산소 공급기를 켜세요.';
         if (s.doLevel > 9) return s.oxygenOn ? '용존산소(DO)가 높아요. 산소 공급기를 끄세요.' : '산소 공급을 끄고 용존산소가 9.0 mg/L 이하로 내려오기를 기다리세요.';
+        if (s.oxygenOn && s.doLevel >= 8.3) return '산소가 상한에 가까워요. 공급기를 끄고 6.5~9.0 mg/L 범위를 유지하세요.';
         if (s.turbidity > 5.0) return '물이 탁해요. 여과 장치를 켜서 수질을 정화하세요.';
         if (s.waterTemp > 21) return '수온이 높아요. 수온 조절기를 18~21°C로 낮추세요.';
         if (s.waterTemp < 18) return '수온이 낮아요. 수온 조절기를 18~21°C로 높이세요.';
-        return '수질이 안정적입니다. 상태를 유지하세요.';
+        return '수질이 목표에 들어왔어요. 용존산소가 범위를 벗어나지 않도록 확인하며 5초간 유지하세요.';
       }
       if (id === '06') {
         const s = state.sims['06'];
-        if (!s.rejectDefect) return '외관 결함 자동 분리를 켜세요.';
+        if (!s.rejectDefect) return '‘단순 흠집을 가공 후보로 분리’를 켜세요.';
         if (!inRange(s.minSize, 75, 80)) return '특품 최소 크기를 75~80mm로 맞추세요.';
         if (!inRange(s.minColor, 80, 85)) return '특품 최소 착색률을 80~85%로 맞추세요.';
         if (!s.conveyorOn || !s.cameraOn || !s.sorterOn) return '컨베이어·AI 카메라·자동 분류를 모두 켜세요.';
-        return '자동 선별이 진행 중입니다.';
+        return '자동 선별 중이에요. 미션 수가 늘지 않으면 최소 크기 75mm, 착색률 80%로 예시 정답에 맞춰 보세요.';
       }
       return '';
     }
@@ -1971,7 +2112,7 @@
           makeMetric('온도', `${s.temp.toFixed(1)}°C`, '22~26°C', rangeStatus(s.temp, 22, 26, 19, 29)),
           makeMetric('상대습도', `${s.humidity.toFixed(0)}%`, '60~75%', rangeStatus(s.humidity, 60, 75, 48, 82)),
           makeMetric('일사량', `${Math.round(s.solar)} W/m²`, '450~650', rangeStatus(s.solar, 450, 650, 320, 760)),
-          makeMetric('CO₂ 농도', `${Math.round(s.co2)} ppm`, '600~900', rangeStatus(s.co2, 600, 900, 480, 1100))
+          makeMetric('CO₂ 농도', `${Math.round(s.co2)} ppm`, '600~900 ppm', 'normal', '환기와 함께 달라지는 참고 수치', true)
         ];
         allNormal = inRange(s.temp, 22, 26) && inRange(s.humidity, 60, 75) && inRange(s.solar, 450, 650);
         progressPct = (s.holdSec / HOLD_TARGET_SEC) * 100;
@@ -1987,11 +2128,14 @@
       } else if (id === '02') {
         const s = state.sims['02'];
         metrics = [
-          makeMetric('광량 (PPFD)', `${Math.round(s.ppfd)}`, '180~240', rangeStatus(s.ppfd, 180, 240, 120, 275)),
+          makeMetric('광량 (PPFD)', `${Math.round(s.ppfd)}`, '180~240', rangeStatus(s.ppfd, 180, 240, 120, 275), '잎에 도달하는 광합성용 빛의 양'),
           makeMetric('실내 온도', `${s.temp.toFixed(1)}°C`, '18~22°C', rangeStatus(s.temp, 18, 22, 16, 25)),
-          makeMetric('양액 EC', `${s.ec.toFixed(2)} dS/m`, '1.2~1.6', rangeStatus(s.ec, 1.2, 1.6, 0.9, 1.9)),
-          makeMetric('양액 pH', `${s.ph.toFixed(2)}`, '5.8~6.4', rangeStatus(s.ph, 5.8, 6.4, 5.3, 6.9))
+          makeMetric('양액 EC', `${s.ec.toFixed(2)} dS/m`, '1.2~1.6', rangeStatus(s.ec, 1.2, 1.6, 0.9, 1.9), '전기전도도로 보는 양분 농도의 지표'),
+          makeMetric('양액 pH', `${s.ph.toFixed(2)}`, '5.8~6.4', rangeStatus(s.ph, 5.8, 6.4, 5.3, 6.9), '양액이 얼마나 산성 또는 알칼리성인지 나타내는 값')
         ];
+        document.getElementById('mission-phase').textContent = inRange(s.ppfd, 180, 240) && inRange(s.temp, 18, 22)
+          ? '1단계 빛·온도 맞춤 → 2단계 양액 보정·펌프'
+          : '1단계 빛·온도 맞추기 → 2단계 양액 보정·펌프';
         allNormal = inRange(s.ppfd, 180, 240) && inRange(s.temp, 18, 22) && inRange(s.ec, 1.2, 1.6) && inRange(s.ph, 5.8, 6.4) && s.pumpOn;
         progressPct = (s.holdSec / HOLD_TARGET_SEC) * 100;
 
@@ -2081,10 +2225,10 @@
         const s = state.sims['06'];
         const ruleOk = s.rejectDefect && inRange(s.minSize, 75, 80) && inRange(s.minColor, 80, 85);
         metrics = [
-          makeMetric('정확히 분류', `${Math.min(s.accurateCount, SORT_TARGET_COUNT)} / ${SORT_TARGET_COUNT}`, `목표 ${SORT_TARGET_COUNT}개`, s.accurateCount >= SORT_TARGET_COUNT ? 'normal' : 'warn'),
-          makeMetric('분류 기준', ruleOk ? '적정' : '보정 필요', '결함 분리 필수', ruleOk ? 'normal' : 'danger'),
+          makeMetric('미션 달성 수', `${s.accurateCount} / ${SORT_TARGET_COUNT}`, '예시 정답과 일치한 수', s.accurateCount >= SORT_TARGET_COUNT ? 'normal' : 'warn'),
+          makeMetric('교육용 분류 기준', ruleOk ? '적정' : '보정 필요', '흠집 분리 설정 필요', ruleOk ? 'normal' : 'danger'),
           makeMetric('크기 · 무게', s.currentItem ? `${s.currentItem.size}mm / ${s.currentItem.weight}g` : '대기 중', '실시간 계측', 'normal'),
-          makeMetric('착색 · 외관', s.currentItem ? `${s.currentItem.color}% · ${s.currentItem.defect ? '결함' : '양호'}` : '대기 중', 'AI 비전', s.currentItem?.defect ? 'warn' : 'normal')
+          makeMetric('착색 · 외관', s.currentItem ? `${s.currentItem.color}% · ${s.currentItem.defect || '양호'}` : '대기 중', 'AI 비전 관측', s.currentItem?.defect ? 'warn' : 'normal')
         ];
         allNormal = s.accurateCount >= SORT_TARGET_COUNT;
         progressPct = Math.min(100, (s.accurateCount / SORT_TARGET_COUNT) * 100);
@@ -2098,6 +2242,8 @@
         document.getElementById('c06-ga').textContent = s.gradeA;
         document.getElementById('c06-gb').textContent = s.gradeB;
         document.getElementById('c06-gc').textContent = s.gradeC;
+        document.getElementById('c06-hold').textContent = s.gradeHold;
+        document.getElementById('c06-total').textContent = s.totalProcessed;
       }
 
       // 계측 카드 렌더링: 각 수치 바로 옆에 정상·주의·위험 표시, 범위를 벗어난 값만 색상 강조
@@ -2120,15 +2266,16 @@
             : isWarn
             ? 'bg-[#B86B1A] text-white'
             : 'bg-[#B9382C] text-white';
-          const stLabel = isNormal ? '정상' : isWarn ? '주의' : '위험';
+          const stLabel = m.reference ? '참고' : isNormal ? '정상' : isWarn ? '주의' : '위험';
           return `
             <div class="p-2.5 rounded-xl border space-y-1 transition-colors ${cardClass}">
-              <div class="text-[11px] font-medium text-[#686E67] truncate">${m.label}</div>
+              <div class="text-xs font-semibold text-[#4A504A]">${m.label}${id === '01' ? (m.reference ? ' · 참고 지표' : ' · 미션 필수') : ''}</div>
               <div class="flex items-center flex-wrap gap-1.5">
                 <span class="text-base font-bold tabular-nums leading-tight ${valueClass}">${m.value}</span>
                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded leading-none ${badgeClass}">${stLabel}</span>
               </div>
-              <div class="text-[10px] text-[#686E67]">목표: ${m.target}</div>
+              <div class="text-[11px] text-[#4A504A]">${m.reference ? '참고 범위' : id === '05' ? '목표 · 예시' : '목표'}: ${m.target}</div>
+              ${m.help ? `<p class="text-xs text-[#4A504A] leading-snug">${m.help}</p>` : ''}
             </div>
           `;
         })
@@ -2257,7 +2404,7 @@
         if (active && s.currentItem && gradeEl && specEl) {
           const it = s.currentItem;
           gradeEl.textContent = it.assigned;
-          specEl.innerHTML = `크기 ${it.size}mm · 무게 ${it.weight}g<br>착색 ${it.color}% · 외관 ${it.defect ? '결함 감지' : '양호'}`;
+          specEl.innerHTML = `크기 ${it.size}mm · 무게 ${it.weight}g<br>착색 ${it.color}% · 외관 ${it.defect || '양호'}`;
         }
       }
     }
@@ -2308,7 +2455,7 @@
 
         const jobs = fac.careers.map((c) => c.title).join(' · ');
         return `
-          <div class="p-4 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
+          <div data-summary-facility="${fac.id}" class="p-4 rounded-xl border border-[#E3E2DA] bg-white space-y-2">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-bold px-2 py-0.5 rounded bg-[#183D35] text-white">${fac.id}</span>
@@ -2335,12 +2482,22 @@
         </div>
         <div class="space-y-2.5">${cards}</div>
       `;
+      for (const { id } of FACILITIES) {
+        const note = state.decisionNotes[id]?.trim();
+        if (!note) continue;
+        const record = document.createElement('p');
+        record.className = 'text-sm text-[#183D35] whitespace-pre-wrap break-words';
+        record.textContent = '나의 판단 근거: ' + note;
+        body.querySelector(`[data-summary-facility="${id}"]`).appendChild(record);
+      }
 
       document.getElementById('summary-modal').classList.remove('hidden');
+      syncSimulationPause();
     }
 
     function closeSummaryModal() {
       document.getElementById('summary-modal').classList.add('hidden');
+      syncSimulationPause();
     }
 
     function requestResetAllProgress() {
@@ -2352,6 +2509,11 @@
       }
       state.visited.clear();
       state.completed.clear();
+      state.decisionNotes = {};
+      state.greenhouseTrend.length = 0;
+      state.sampleIdx = 0;
+      document.getElementById('decision-text').value = '';
+      renderGreenhouseTrend();
       FACILITIES.forEach((f) => {
         state.sims[f.id] = createInitialSim(f.id);
       });
@@ -2371,7 +2533,9 @@
     // 유틸리티 함수
     function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
     function inRange(v, min, max) { return v >= min && v <= max; }
-    function makeMetric(label, value, target, status) { return { label, value, target, status }; }
+    function makeMetric(label, value, target, status, help, reference = false) {
+      return { label, value, target, status, help, reference };
+    }
     function rangeStatus(v, min, max, warnMin, warnMax) {
       if (v >= min && v <= max) return 'normal';
       if (v >= warnMin && v <= warnMax) return 'warn';
