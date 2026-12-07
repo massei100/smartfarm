@@ -243,7 +243,7 @@
       }
 
       #facility-view aside button { min-height: 44px; }
-      #tab-panel-control, #tab-panel-career { overflow: visible; }
+      #tab-panel-control, #tab-panel-career, #tab-panel-mushroom { overflow: visible; }
     }
 
     @media (max-width: 520px) {
@@ -651,13 +651,14 @@
       <aside class="w-full lg:w-[430px] xl:w-[460px] h-[50%] lg:h-full bg-[#FFFFFC] border-t lg:border-t-0 lg:border-l border-[#E3E2DA] flex flex-col overflow-hidden">
         <!-- 패널 상단 탭 -->
         <div class="px-4 pt-3 pb-2 border-b border-[#E3E2DA] flex items-center justify-between gap-2 shrink-0 bg-[#FFFFFC]">
-          <div class="flex items-center gap-1.5 bg-[#FAFAF7] p-1 rounded-lg border border-[#E3E2DA]">
+          <div class="flex flex-wrap items-center gap-1.5 bg-[#FAFAF7] p-1 rounded-lg border border-[#E3E2DA]">
             <button type="button" id="tab-btn-control" onclick="switchSideTab('control')" class="px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer bg-[#183D35] text-white">
               데이터 · 설비 제어
             </button>
             <button type="button" id="tab-btn-career" onclick="switchSideTab('career')" class="px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer text-[#686E67] hover:text-[#183D35]">
               핵심 기술 · 진로
             </button>
+            <button type="button" id="tab-btn-mushroom" aria-controls="tab-panel-mushroom" aria-pressed="false" onclick="switchSideTab('mushroom')" hidden>버섯</button>
           </div>
           <button
             type="button"
@@ -714,6 +715,15 @@
         <div id="tab-panel-career" class="hidden flex-1 overflow-y-auto p-4 md:p-5 space-y-4">
           <div id="career-content" class="space-y-4"></div>
         </div>
+        <section id="tab-panel-mushroom" aria-labelledby="mushroom-title" class="hidden flex-1 overflow-y-auto p-4 md:p-5 space-y-3">
+          <h3 id="mushroom-title" class="text-lg font-bold text-[#183D35]">버섯 다층재배</h3>
+          <figure>
+            <img src="assets/oyster-mushroom-racks.jpg" width="1200" height="675" loading="lazy" class="w-full h-auto rounded-xl border border-[#E3E2DA]" alt="여러 층의 선반에 놓인 톱밥 배지에서 회색 느타리버섯이 자라는 모습">
+            <figcaption class="mt-1 text-xs text-[#4A504A]">느타리버섯 실내 재배 예시 · 생성 이미지</figcaption>
+          </figure>
+          <p class="text-sm leading-relaxed text-[#2B302D]">느타리버섯은 톱밥 같은 배지에서 영양분을 얻어요. 배지 블록을 선반에 여러 층으로 놓고, 온도·습도·환기를 조절해 기릅니다.</p>
+          <p class="text-sm leading-relaxed text-[#2B302D]">상추의 실내 수직재배에서는 LED와 양액을, 버섯 재배에서는 배지와 습도·환기를 주로 관리해요.</p>
+        </section>
       </aside>
     </section>
 
@@ -1328,24 +1338,17 @@
       }, 280);
     }
 
-    // 탭 전환 (설비 제어 / 핵심 기술·진로)
+    // 시설 안내 패널 전환
     function switchSideTab(tabName) {
       state.activeTab = tabName;
-      const btnCtrl = document.getElementById('tab-btn-control');
-      const btnCareer = document.getElementById('tab-btn-career');
-      const panelCtrl = document.getElementById('tab-panel-control');
-      const panelCareer = document.getElementById('tab-panel-career');
-
-      if (tabName === 'control') {
-        btnCtrl.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer bg-[#183D35] text-white';
-        btnCareer.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer text-[#686E67] hover:text-[#183D35]';
-        panelCtrl.classList.remove('hidden');
-        panelCareer.classList.add('hidden');
-      } else {
-        btnCareer.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer bg-[#183D35] text-white';
-        btnCtrl.className = 'px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer text-[#686E67] hover:text-[#183D35]';
-        panelCareer.classList.remove('hidden');
-        panelCtrl.classList.add('hidden');
+      document.getElementById('tab-btn-mushroom').hidden = state.activeId !== '02';
+      for (const tab of ['control', 'career', 'mushroom']) {
+        const selected = tabName === tab;
+        const button = document.getElementById(`tab-btn-${tab}`);
+        button.className = `px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${selected ? 'bg-[#183D35] text-white' : 'text-[#686E67] hover:text-[#183D35]'}`;
+        button.setAttribute('aria-pressed', String(selected));
+        button.setAttribute('aria-controls', `tab-panel-${tab}`);
+        document.getElementById(`tab-panel-${tab}`).classList.toggle('hidden', !selected);
       }
       syncSimulationPause();
     }
@@ -1804,7 +1807,7 @@
 
     function simulationPauseReason() {
       if (state.manuallyPaused) return '일시정지 중 · 센서값을 갱신하려면 ‘계속하기’를 누르세요.';
-      if (state.activeTab === 'career' ||
+      if (state.activeTab !== 'control' ||
           !document.getElementById('hotspot-popover').classList.contains('hidden') ||
           !document.getElementById('summary-modal').classList.contains('hidden') ||
           document.getElementById('mission-context').open ||
