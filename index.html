@@ -258,7 +258,7 @@
       #app-actions .app-progress { padding-inline: .4rem; }
     }
 
-    @media (max-width: 360px) {
+    @media (max-width: 420px) {
       #app-header {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -490,6 +490,15 @@
         class="px-3 py-1.5 rounded-lg bg-white border border-[#E3E2DA] text-[#183D35] text-xs md:text-sm font-medium hover:bg-[#F3F2EC] transition cursor-pointer"
       >
         결과 요약
+      </button>
+
+      <button
+        id="btn-new-experience"
+        type="button"
+        onclick="requestResetAllProgress()"
+        class="whitespace-nowrap px-3 py-1.5 rounded-lg bg-white border border-[#183D35] text-[#183D35] text-xs md:text-sm font-bold hover:bg-[#EBF4EE] transition cursor-pointer"
+      >
+        새로 시작
       </button>
 
       <!-- 전체 지도로 복귀 -->
@@ -746,7 +755,6 @@
           <button
             type="button"
             onclick="requestResetAllProgress()"
-            id="btn-reset-all"
             class="px-3.5 py-2 rounded-lg border border-[#B9382C]/30 bg-white text-[#B9382C] text-xs font-semibold hover:bg-[#FDEEEC] transition cursor-pointer"
           >
             전체 체험 기록 초기화
@@ -1038,7 +1046,6 @@
       activeTab: 'control',
       domReady: false,
       isTransitioning: false,
-      resetConfirmPending: false,
       visited: new Set(),
       completed: new Set(),
       sampleIdx: 0,
@@ -2452,10 +2459,6 @@
     // 학습 결과 요약 모달 및 전체 초기화
     // =========================================================================
     function openSummaryModal() {
-      state.resetConfirmPending = false;
-      const resetBtn = document.getElementById('btn-reset-all');
-      if (resetBtn) resetBtn.textContent = '전체 체험 기록 초기화';
-
       const body = document.getElementById('summary-body');
       const doneCount = state.completed.size;
       const pct = Math.round((doneCount / FACILITIES.length) * 100);
@@ -2517,17 +2520,14 @@
     }
 
     function requestResetAllProgress() {
-      const btn = document.getElementById('btn-reset-all');
-      if (!state.resetConfirmPending) {
-        state.resetConfirmPending = true;
-        btn.textContent = '한 번 더 누르면 모든 기록이 초기화됩니다';
-        return;
-      }
+      if (state.isTransitioning || !window.confirm('새로 시작할까요? 이 브라우저에 저장된 6개 시설의 방문·완료 기록과 판단 근거가 지워집니다.')) return;
+
       state.visited.clear();
       state.completed.clear();
       state.decisionNotes = {};
       state.greenhouseTrend.length = 0;
       state.sampleIdx = 0;
+      state.manuallyPaused = false;
       document.getElementById('decision-text').value = '';
       renderGreenhouseTrend();
       FACILITIES.forEach((f) => {
@@ -2536,12 +2536,7 @@
       saveProgressToStorage();
       updateHeaderProgress();
       renderMapMarkers();
-      if (state.activeId) {
-        updateMissionPill(state.activeId);
-        buildFacilityControls(state.activeId);
-        syncActiveFX();
-        syncActiveUI();
-      }
+      if (state.activeId) returnToMap();
       closeSummaryModal();
       showToast('모든 체험 기록을 초기화했습니다.');
     }
