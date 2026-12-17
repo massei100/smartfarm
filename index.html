@@ -5,6 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FARM ATLAS — 미래농축산업의 기술 체험관</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%23183D35'/%3E%3Cpath%20d='M8%2024c1-10%206-15%2017-16-1%2011-6%2016-14%2015l9-10'%20fill='none'%20stroke='%23E6F3DD'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <meta name="description" content="다섯 가지 스마트팜 미션과 통합관제, 농기계 관리, 스마트 유통을 둘러보는 고등학생 진로 체험관입니다." />
+  <link rel="canonical" href="https://massei100.github.io/smartfarm/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ko_KR" />
+  <meta property="og:site_name" content="FARM ATLAS" />
+  <meta property="og:title" content="FARM ATLAS — 가상스마트팜 체험" />
+  <meta property="og:description" content="스마트팜 탐험, 설비 조작 미션, 농축산 기술 진로 체험" />
+  <meta property="og:url" content="https://massei100.github.io/smartfarm/" />
+  <meta property="og:image" content="https://massei100.github.io/smartfarm/assets/master-control.jpg" />
+  <meta property="og:image:width" content="1672" />
+  <meta property="og:image:height" content="941" />
+  <meta property="og:image:alt" content="온실, 수직농장, 노지, 축사, 선별동과 지원 시설을 한눈에 보는 스마트팜 단지 조감도" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://massei100.github.io/smartfarm/assets/master-control.jpg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -76,24 +90,57 @@
     .map-reference:hover { background: var(--accent-soft); }
     .map-reference:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
     #map-reference-dialog {
-      width: min(28rem, calc(100% - 2rem));
+      width: min(57rem, calc(100% - 1.5rem));
+      max-width: none;
+      max-height: calc(100dvh - 1.5rem);
       margin: auto;
-      padding: 1.25rem;
+      padding: clamp(.75rem, 2.5vw, 1.5rem);
       border: 1px solid var(--line);
       border-radius: .85rem;
       background: var(--surface);
       color: var(--charcoal);
+      overscroll-behavior: contain;
     }
     #map-reference-dialog::backdrop { background: rgb(19 39 32 / 48%); }
-    #map-reference-dialog[data-monitor="true"] { width: min(42rem, calc(100% - 2rem)); }
-    #map-reference-dialog h2 { margin: 0 0 .55rem; color: var(--ink); font-weight: 700; font-size: 1.25rem; }
+    #map-reference-dialog[data-monitor="true"] { width: min(70rem, calc(100% - 1.5rem)); background: var(--paper); }
+    .reference-header { display: flex; align-items: start; justify-content: space-between; gap: .75rem; }
+    #map-reference-dialog h2 { margin: 0 0 .25rem; color: var(--ink); font-weight: 700; font-size: clamp(1.15rem, 2.4vw, 1.65rem); }
     #map-reference-dialog p { margin: 0; line-height: 1.65; }
-    #map-reference-dialog form { margin-top: 1rem; text-align: right; }
-    #map-reference-dialog button { min-height: 44px; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: .45rem; cursor: pointer; }
-    #monitor-rows { display: grid; gap: .35rem; margin-top: .85rem; }
-    #monitor-rows button { width: 100%; display: grid; gap: .2rem; text-align: left; }
-    #monitor-rows button[data-alert="true"] { border-color: #d7ba8c; background: var(--warn-soft); }
-    #monitor-rows small { display: block; font-size: .8rem; }
+    #map-reference-description { font-size: .85rem; color: var(--muted); }
+    .reference-close, .monitor-link { min-height: 44px; padding: .35rem .75rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); cursor: pointer; }
+    .reference-close:hover, .monitor-link:hover { background: var(--accent-soft); }
+    .monitor-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--line); margin: 1rem 0 .85rem; }
+    .monitor-summary > div { padding: .65rem .55rem; }
+    .monitor-summary > div + div { border-inline-start: 1px solid var(--line); }
+    .monitor-summary dt { font-size: .76rem; color: var(--muted); }
+    .monitor-summary dd { margin: 0; color: var(--ink); font-size: clamp(1.25rem, 3vw, 1.85rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .monitor-summary [data-alert="true"] { color: #913f15; }
+    #monitor-rows { display: grid; gap: .65rem; }
+    .monitor-card { border: 1px solid var(--line); border-radius: .65rem; padding: .75rem; background: var(--surface); }
+    .monitor-card[data-alert="true"] { border-color: #e2c9af; }
+    .monitor-card header, .monitor-card footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .55rem; }
+    .monitor-card h3 { font-weight: 700; color: var(--ink); }
+    .monitor-status { border-radius: 999px; background: var(--accent-soft); color: var(--ink); padding: .15rem .5rem; font-size: .73rem; font-weight: 700; }
+    .monitor-status[data-alert="true"] { background: var(--warn-soft); color: #913f15; }
+    .monitor-readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.2rem, 1fr)); gap: .4rem; margin: .7rem 0; }
+    .monitor-reading { padding: .35rem .45rem; border-radius: .35rem; background: var(--paper); }
+    .monitor-reading[data-alert="true"] { background: var(--warn-soft); }
+    .monitor-reading dt, .monitor-reading small, .monitor-card footer { font-size: .76rem; color: var(--muted); }
+    .monitor-reading dd { margin: .05rem 0 0; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .monitor-reading[data-alert="true"] dd { color: #913f15; }
+    .monitor-reading small { display: block; }
+    .monitor-card footer { margin-top: .4rem; }
+    .monitor-link { color: var(--ink); font-size: .8rem; font-weight: 600; }
+    .support-layout { display: grid; gap: .8rem; margin-top: 1rem; }
+    .support-layout img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .6rem; background: var(--paper); }
+    .support-layout h3 { margin: 0 0 .22rem; font-weight: 700; color: var(--ink); }
+    .support-layout ul { padding-left: 1.1rem; list-style: disc; font-size: .86rem; line-height: 1.55; }
+    .support-layout li + li { margin-top: .18rem; }
+    .support-layout section + section { margin-top: .75rem; padding-top: .65rem; border-top: 1px solid var(--line); }
+    @media (min-width: 760px) {
+      #monitor-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .support-layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+    }
     .insect-air { opacity: 0; transition: opacity .25s; }
     .insect-air[data-strength="1"] { opacity: .65; }
     .insect-air[data-strength="2"] { opacity: .95; }
@@ -647,10 +694,14 @@
     </section>
 
     <dialog id="map-reference-dialog" aria-labelledby="map-reference-title" aria-describedby="map-reference-description">
-      <h2 id="map-reference-title"></h2>
-      <p id="map-reference-description"></p>
-      <div id="monitor-rows"></div>
-      <form method="dialog"><button type="submit" autofocus>닫기</button></form>
+      <header class="reference-header">
+        <div>
+          <h2 id="map-reference-title"></h2>
+          <p id="map-reference-description"></p>
+        </div>
+        <form method="dialog"><button class="reference-close" type="submit" autofocus>닫기</button></form>
+      </header>
+      <div id="map-reference-content"></div>
     </dialog>
 
     <!-- 2. 개별 시설 내부 체험 화면 -->
@@ -1126,15 +1177,63 @@
 
     // 초기화
     const MAP_REFERENCES = {
-      control: ['스마트 통합관제센터', '가상 센서값과 설비 상태를 한곳에서 확인합니다. 주의 항목을 살펴보고 시설을 선택하면 해당 체험 화면으로 이동합니다.'],
-      equipment: ['농기계 관리센터', '트랙터와 사료 혼합기, 자율주행 장비를 점검합니다. 작업 전후에 기계 상태와 전원, 센서를 살피고 다음 작업을 준비합니다.'],
-      transport: ['스마트 유통센터', '선별·포장을 마친 농산물을 보관하고 출하합니다. 품목에 맞게 온도를 관리하고 출하 기록으로 목적지와 배송 상태를 확인합니다.']
+      control: {
+        title: '스마트 통합관제센터',
+        description: '교육용 가상 데이터 · 시설별 마지막 계측값과 설비 상태',
+      },
+      equipment: {
+        title: '농기계 관리센터',
+        description: '밭과 축사에서 쓰는 장비를 정비하고 다음 작업을 준비합니다.',
+        image: 'assets/agricultural-equipment.jpg',
+        alt: '정비 작업장에 놓인 자율주행 트랙터, 농업용 드론, 사료 혼합기',
+        technology: [
+          ['자율주행 트랙터', '위치 센서로 작업 경로를 따라갑니다.'],
+          ['농업용 드론', '작물 상태를 촬영하고 작업 전에 배터리와 프로펠러를 점검합니다.'],
+          ['자동 사료 혼합기', '정해진 배합에 맞춰 사료 원료를 섞습니다.'],
+          ['장비 점검', '센서, 구동부, 안전장치를 확인하고 정비 이력을 기록합니다.'],
+        ],
+        careers: [
+          ['농기계 정비 기술자', '고장 원인을 진단하고 센서와 구동 장치를 점검합니다.'],
+          ['농업 로봇 엔지니어', '자율주행 장비와 작업기 제어를 개발하고 현장에서 시험합니다.'],
+        ],
+      },
+      transport: {
+        title: '스마트 유통센터',
+        description: '선별을 마친 농산물을 포장하고, 신선도를 관리하며 출하합니다.',
+        image: 'assets/cold-chain-distribution.jpg',
+        alt: '농산물 포장 라인과 저온 저장실, 출하장에 접안한 냉장 트럭',
+        technology: [
+          ['자동 포장', '규격에 맞춰 농산물을 상자에 담고 라벨을 붙입니다.'],
+          ['저온 저장·콜드체인', '품목별 보관 조건에 맞춰 저장과 운송 중 온도를 관리합니다.'],
+          ['출하·배송 관리', '주문과 재고를 확인하고 출하 일정과 차량을 배정합니다.'],
+          ['농산물 이력 추적', '묶음 번호로 입고·포장·출하 기록을 찾아봅니다.'],
+        ],
+        careers: [
+          ['콜드체인 운영 담당자', '저장고와 운송 구간의 온도 기록을 확인하고 이상에 대응합니다.'],
+          ['농산물 물류 관리자', '입출고와 배송 일정을 조정하고 출하 이력을 관리합니다.'],
+        ],
+      },
     };
 
-    function renderMonitorRows() {
+    function renderSupportFacility(content, facility) {
+      const list = (title, entries) => `
+        <section>
+          <h3>${title}</h3>
+          <ul>${entries.map(([name, desc]) => `<li><strong>${name}</strong> · ${desc}</li>`).join('')}</ul>
+        </section>`;
+      content.innerHTML = `
+        <div class="support-layout">
+          <img src="${facility.image}" alt="${facility.alt}" width="1672" height="941" />
+          <div>
+            ${list('적용 기술', facility.technology)}
+            ${list('관련 진로', facility.careers)}
+          </div>
+        </div>`;
+    }
+
+    function renderMonitorRows(content) {
       const { '01': greenhouse, '02': vertical, '03': field, '04': barn, '06': sorting } = state.sims;
       const zoneValues = Object.entries(field.zones);
-      const outside = zoneValues.filter(([, zone]) => !inRange(zone.moisture, 35, 50));
       const isOn = (value) => value ? '가동' : '정지';
       const checks = {
         '01': {
@@ -1142,11 +1241,11 @@
           equipment: '환기 ' + isOn(greenhouse.fanOn) + ' · 차광막 ' + greenhouse.shadeLevel + '%'
         },
         '02': {
-          values: [['광량', vertical.ppfd, 180, 240, ' PPFD'], ['온도', vertical.temp, 18, 22, '°C'], ['EC', vertical.ec, 1.2, 1.6, ' mS/cm'], ['pH', vertical.ph, 5.8, 6.4, '']],
+          values: [['광량 (PPFD)', vertical.ppfd, 180, 240, ' µmol/m²/s'], ['온도', vertical.temp, 18, 22, '°C'], ['EC', vertical.ec, 1.2, 1.6, ' mS/cm'], ['pH', vertical.ph, 5.8, 6.4, '']],
           equipment: 'LED ' + vertical.ledBrightness + '% · 양액 펌프 ' + isOn(vertical.pumpOn)
         },
         '03': {
-          values: (outside.length ? outside : zoneValues).map(([name, zone]) => [name + '구역 토양 수분', zone.moisture, 35, 50, '%']),
+          values: zoneValues.map(([name, zone]) => [name + '구역 수분', zone.moisture, 35, 50, '%']),
           equipment: '관수 ' + (zoneValues.filter(([, zone]) => zone.irrigating).map(([name]) => name + '구역').join(', ') || '정지')
         },
         '04': {
@@ -1160,28 +1259,50 @@
       };
       const rows = FACILITIES.map((facility) => {
         const { values, equipment } = checks[facility.id];
-        const alerts = values.filter(([, value, low, high]) => !inRange(value, low, high));
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.alert = String(alerts.length > 0);
-        const heading = document.createElement('strong');
-        heading.textContent = facility.name + ' · ' + (alerts.length ? '주의 ' + alerts.length + '건' : values.length ? '정상 범위' : '운영 현황');
-        const readings = document.createElement('small');
-        readings.textContent = (alerts.length ? alerts : values).map(([label, value, low, high, unit]) => {
-          const range = value < low ? ' (하한 ' + low + unit + ')' : value > high ? ' (상한 ' + high + unit + ')' : '';
-          return label + ' ' + Number(value.toFixed(1)) + unit + range;
-        }).join(' · ');
-        const status = document.createElement('small');
-        status.textContent = equipment;
-        button.append(heading, ...(values.length ? [readings] : []), status);
+        const readings = values.map(([label, value, low, high, unit]) => ({
+          label, value, low, high, unit, alert: !inRange(value, low, high)
+        }));
+        const alerts = readings.filter((reading) => reading.alert).length;
+        return { facility, readings, alerts, equipment };
+      }).sort((a, b) => b.alerts - a.alerts);
+
+      const totalAlerts = rows.reduce((total, row) => total + row.alerts, 0);
+      content.innerHTML = `
+        <dl class="monitor-summary" aria-label="관제 현황">
+          <div><dt>관리 시설</dt><dd>${FACILITIES.length}</dd></div>
+          <div><dt>환경 주의 항목</dt><dd data-alert="${totalAlerts > 0}">${totalAlerts}</dd></div>
+          <div><dt>미션 완료</dt><dd>${state.completed.size}/${FACILITIES.length}</dd></div>
+        </dl>
+        <div id="monitor-rows">
+          ${rows.map(({ facility, readings, alerts, equipment }) => {
+            const status = alerts ? '주의 ' + alerts + '건' : readings.length ? '정상 범위' : '운영 현황';
+            const hasAlert = alerts > 0;
+            return `
+              <article class="monitor-card" data-alert="${hasAlert}">
+                <header>
+                  <h3>${facility.name}</h3>
+                  <span class="monitor-status" data-alert="${hasAlert}">${status}</span>
+                </header>
+                ${readings.length ? `<dl class="monitor-readings">${readings.map(({ label, value, low, high, unit, alert }) => `
+                  <div class="monitor-reading" data-alert="${alert}">
+                    <dt>${label}</dt>
+                    <dd>${label === 'EC' ? value.toFixed(2) : Number(value.toFixed(1))}${unit}</dd>
+                    ${alert ? `<small>목표 ${low}–${high}${unit}</small>` : ''}
+                  </div>`).join('')}</dl>` : ''}
+                <footer>
+                  <span>${equipment}</span>
+                  <button class="monitor-link" type="button" data-monitor-facility="${facility.id}" aria-label="${facility.name} 체험 화면으로 이동">시설로 이동</button>
+                </footer>
+              </article>`;
+          }).join('')}
+        </div>`;
+
+      content.querySelectorAll('[data-monitor-facility]').forEach((button) => {
         button.addEventListener('click', () => {
           document.getElementById('map-reference-dialog').close();
-          enterFacility(facility.id);
+          enterFacility(button.dataset.monitorFacility);
         });
-        return button;
       });
-      rows.sort((a, b) => Number(b.dataset.alert === 'true') - Number(a.dataset.alert === 'true'));
-      document.getElementById('monitor-rows').replaceChildren(...rows);
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
@@ -1192,16 +1313,18 @@
         document.getElementById('master-map-img').alt = '스마트 곤충 사육동을 포함한 미래 농축산업 단지의 체험시설 여섯 곳';
       }
       const referenceDialog = document.getElementById('map-reference-dialog');
+      const referenceContent = document.getElementById('map-reference-content');
       document.querySelectorAll('[data-reference]').forEach((button) => {
         button.addEventListener('click', () => {
-          const [title, description] = MAP_REFERENCES[button.dataset.reference];
-          document.getElementById('map-reference-title').textContent = title;
-          document.getElementById('map-reference-description').textContent = description;
+          const facility = MAP_REFERENCES[button.dataset.reference];
+          document.getElementById('map-reference-title').textContent = facility.title;
+          document.getElementById('map-reference-description').textContent = facility.description;
           const isMonitor = button.dataset.reference === 'control';
           referenceDialog.dataset.monitor = String(isMonitor);
-          if (isMonitor) renderMonitorRows();
-          else document.getElementById('monitor-rows').replaceChildren();
+          if (isMonitor) renderMonitorRows(referenceContent);
+          else renderSupportFacility(referenceContent, facility);
           referenceDialog.showModal();
+          referenceDialog.scrollTop = 0;
         });
       });
       loadProgressFromStorage();
